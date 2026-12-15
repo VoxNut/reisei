@@ -811,10 +811,11 @@ var senrenConfig = {};
 
         // initializes deferred functions
         function initDeferred() {
+            const signal = window.senrenCardController?.signal;
             delayedFunctions(() => {
-                if (!window.SENREN_COMPACT_VIEW) {
-                    enableCustomShortcuts();
-                }
+                if (signal?.aborted) return;
+                // Keyboard availability does not depend on window width.
+                enableCustomShortcuts();
             });
         }
 

@@ -776,6 +776,7 @@ var senrenConfig = {};
       containerSelector,
       targetSelector,
       extraPadding = 0,
+      isTriggerEnabled = () => true,
     ) {
       const containers = document.querySelectorAll(containerSelector);
       const target = document.querySelector(targetSelector);
@@ -792,6 +793,7 @@ var senrenConfig = {};
           }
 
           const expand = () => {
+            if (!isTriggerEnabled(container)) return;
             requestAnimationFrame(() => {
               if (target.textContent.trim() !== "") {
                 target.style.maxHeight =
@@ -2237,6 +2239,28 @@ var senrenConfig = {};
 
     applyClickToggleEffect("#formattedSentence", "#sentenceEng");
 
+    // Expanded panels have pixel height limits for their open/close animation.
+    // Re-measure after wrapping changes, without opening collapsed panels or
+    // leaving resize handlers attached to an outgoing card.
+    let panelResizeFrame = 0;
+    const panelSignal = window.senrenCardController?.signal;
+    const panelRoot = document.querySelector(".back");
+    window.addEventListener("resize", () => {
+      if (panelResizeFrame) return;
+      panelResizeFrame = requestAnimationFrame(() => {
+        panelResizeFrame = 0;
+        [sentenceEng, notesPanel,
+          ...(panelRoot?.querySelectorAll("[data-senren-expandable]") || []),
+        ].forEach((panel) => {
+          if (!panel?.isConnected || panel.classList.contains("is-collapsed") ||
+              !parseFloat(panel.style.maxHeight) || !panel.getClientRects().length) return;
+          panel.style.maxHeight = "none";
+          panel.style.maxHeight = panel.scrollHeight + "px";
+        });
+      });
+    }, {signal: panelSignal});
+    panelSignal?.addEventListener("abort", () => cancelAnimationFrame(panelResizeFrame), {once:true});
+
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     const pictureContainer = document.querySelector(".picture-container");
     const hasPicture =
@@ -2249,16 +2273,13 @@ var senrenConfig = {};
 
     if (backdropEnabled && backdropStyle === "0") {
       let selectors = [
+        ".header",
         ".background-box",
         ".picture-container",
         ".sentence-container",
         ".tags-and-links-wrapper",
         ".misc-info",
       ];
-
-      if (window.matchMedia("(max-width: 1050px)").matches) {
-        selectors.unshift(".header");
-      }
 
       pictureHoverTriggerSelector = selectors.join(", ");
     } else {
@@ -2278,7 +2299,9 @@ var senrenConfig = {};
     }
 
     if (miscExpanded !== "true") {
-      applyHoverEffect(pictureHoverTriggerSelector, ".misc-info", 10);
+      applyHoverEffect(pictureHoverTriggerSelector, ".misc-info", 10,
+        container => !container.matches(".header") ||
+          window.matchMedia("(max-width: 1050px)").matches);
     }
   }
 
@@ -4011,8 +4034,8 @@ var senrenConfig = {};
 
       if (!window.SENREN_COMPACT_VIEW) {
         collectGlossaryImages();
-        dynamicCardHeight();
       }
+      dynamicCardHeight();
       setupSettingsButton();
     }
 
@@ -4068,7 +4091,7 @@ var senrenConfig = {};
                 window.senrenInitDeferred();
               } else {
                 const script = document.createElement("script");
-                script.src = "_senren_deferred_v4.7.0.js?v=20261215.1";
+                script.src = "_senren_deferred_v4.7.0.js?v=20261215.2";
                 document.body.appendChild(script);
               }
 

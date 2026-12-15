@@ -30,6 +30,7 @@
         elementB.style.maxHeight = "0";
         elementB.style.overflow = "hidden";
         elementB.style.display = "block";
+        elementB.dataset.senrenExpandable = "true";
 
         const showContent = () => {
           requestAnimationFrame(() => {
@@ -67,6 +68,7 @@
         sentenceB.style.overflow = "hidden";
         sentenceB.style.display = "block";
         sentenceB.style.opacity = "0";
+        sentenceB.dataset.senrenExpandable = "true";
 
         let isSentenceBVisible = false;
 
@@ -771,7 +773,7 @@
   }
 
   window.senrenInitDictionaryHover = (root) => {
-    if (!window.SENREN_COMPACT_VIEW && window.SENREN_HAS_HOVER !== false) jitendexHover(root);
+    if (window.SENREN_HAS_HOVER !== false) jitendexHover(root);
   };
 
   window.senrenInitDeferred = senrenInitDeferred;

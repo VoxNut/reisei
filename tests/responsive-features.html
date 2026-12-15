@@ -1,0 +1,155 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Responsive reviewer features</title>
+<output id="result">Running…</output>
+<script>
+(async () => {
+  try {
+    const [front, back, deferred] = await Promise.all([
+      '_senren_front_v4.7.0.js', '_senren_back_v4.7.0.js', '_senren_deferred_v4.7.0.js'
+    ].map(name => fetch('../' + name).then(r => r.text())));
+    let checks = 0;
+    const failures = [];
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const section = (source, start, end) => {
+      const a = source.indexOf(start), b = source.indexOf(end, a);
+      if (a < 0 || b < 0) throw Error('Source section missing: ' + start);
+      return source.slice(a, b);
+    };
+    const pause = () => new Promise(r => setTimeout(r, 70));
+    async function scenario(name, width, test) {
+      const frame = document.createElement('iframe');
+      frame.style.cssText = `width:${width}px;height:600px;border:0`;
+      document.body.append(frame);
+      const win = frame.contentWindow, doc = win.document;
+      win.senrenCardController = new win.AbortController();
+      const run = source => { const script = doc.createElement('script'); script.textContent = source; doc.body.append(script); script.remove(); };
+      const resize = async width => { frame.style.width = width + 'px'; await pause(); assert(win.innerWidth === width, 'Resize failed'); };
+      try { await test({win, doc, run, resize}); }
+      catch (error) { failures.push(name + ': ' + error.message); }
+      finally { win.senrenCardController.abort(); frame.remove(); }
+    }
+    await scenario('Front keyboard shortcuts', 390, async ({win, doc, run, resize}) => {
+      doc.body.innerHTML = '<div class="front"><button class="toggle-settings-btn">Settings</button><button class="toggle-custom-dark-mode">Theme</button><textarea></textarea></div>';
+      win.senrenConfig = {toggleSettingsKey:'P', toggleCustomDarkModeKey:'C'};
+      win.SENREN_COMPACT_VIEW = true;
+      let settings = 0, themes = 0;
+      doc.querySelector('.toggle-settings-btn').onclick = () => settings++;
+      doc.querySelector('.toggle-custom-dark-mode').onclick = () => themes++;
+      run(section(front, '    function parseKeyConfig(', '    // Theme toggle') +
+        section(front, '    function enableCustomShortcuts() {', '    // Adjusts word size') +
+        'const delayedFunctions = callback => callback();\n' +
+        section(front, '        function initDeferred() {', '\n        init();') + '\ninitDeferred();');
+      const press = key => doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', {key, bubbles:true}));
+      for (const width of [390, 1280, 390]) {
+        await resize(width);
+        const before = settings;
+        press('p'); press('c');
+        assert(settings === before + 1 && themes === settings, 'P/C unavailable or duplicated after resize');
+      }
+      doc.querySelector('textarea').focus(); press('p');
+      assert(settings === 3, 'Shortcut interrupted typing');
+      win.senrenCardController.abort(); doc.activeElement.blur(); press('p');
+      assert(settings === 3, 'Front handler survived card cleanup');
+    });
+    await scenario('Dictionary interactions', 390, async ({win, doc, run, resize}) => {
+      const text = 'A longer dictionary explanation that wraps when the window narrows. '.repeat(8);
+      doc.body.innerHTML = `<div class="back"><div data-sc-content="example-sentence"><div data-sc-content="example-sentence-a">日本語</div><div>${text}</div></div><div data-sc-content="xref">Reference<div data-sc-content="xref-glossary">${text}</div></div></div>`;
+      win.SENREN_COMPACT_VIEW = true; win.SENREN_HAS_HOVER = true;
+      win.Function('senrenConfig', section(back, '  function enableInteractions() {', '  // Adjusts word size') + '\nenableInteractions();')({});
+      run(deferred);
+      const sentence = doc.querySelector('[data-sc-content="example-sentence-a"]');
+      assert(sentence.dataset.hasClickListener === 'true', 'Dictionary sentence click not initialized in narrow laptop');
+      for (const width of [390, 1280, 390]) {
+        await resize(width);
+        sentence.click(); await pause();
+        assert(parseFloat(sentence.nextElementSibling.style.maxHeight) > 0, 'Dictionary translation did not expand');
+        sentence.click(); await pause();
+        assert(sentence.nextElementSibling.style.maxHeight === '0px', 'Dictionary translation did not collapse');
+        const xref = doc.querySelector('[data-sc-content="xref"]');
+        xref.dispatchEvent(new win.MouseEvent('mouseover', {bubbles:true})); await pause();
+        assert(parseFloat(xref.lastElementChild.style.maxHeight) > 0, 'Reference hover stopped working');
+      }
+      const late = doc.createElement('div');
+      late.innerHTML = '<div data-sc-content="example-sentence-a">次</div><div>Next dictionary</div>';
+      doc.querySelector('.back').append(late);
+      win.senrenInitDictionaryHover(late);
+      assert(late.firstElementChild.dataset.hasClickListener === 'true', 'Switched dictionary missing interactions');
+      await resize(1280);
+      sentence.click(); await pause();
+      doc.querySelector('[data-sc-content="xref"]').dispatchEvent(new win.MouseEvent('mouseover', {bubbles:true})); await pause();
+      await resize(390);
+      for (const panel of [sentence.nextElementSibling, doc.querySelector('[data-sc-content="xref-glossary"]')]) {
+        assert(panel.clientHeight >= panel.scrollHeight - 1, 'Expanded dictionary content clipped after resize');
+      }
+    });
+    await scenario('Cancelled front startup', 1280, async ({win}) => {
+      const pending = [];
+      let calls = 0;
+      win.SENREN_COMPACT_VIEW = false;
+      win.Function('delayedFunctions', 'enableCustomShortcuts',
+        section(front, '        function initDeferred() {', '\n        init();') + '\ninitDeferred();'
+      )(callback => pending.push(callback), () => calls++);
+      assert(pending.length === 1, 'Front startup was not queued');
+      win.senrenCardController.abort();
+      pending[0]();
+      assert(calls === 0, 'Outgoing front startup could replace the next card shortcuts');
+    });
+    await scenario('Backdrop height', 390, async ({win, doc, run, resize}) => {
+      doc.body.innerHTML = '<div class="back" style="padding:10px"><div class="picture-container"><img style="height:25vw;display:block"></div></div>';
+      const wrap = doc.querySelector('.back'), pictures = doc.querySelector('.picture-container');
+      const height = win.Function('ELS', 'senrenConfig', section(back, '  function dynamicCardHeight() {', '  (function () {') + ';return dynamicCardHeight;')(
+        {back:wrap, pictureContainer:pictures}, {enableBackdropLayout:'1', backdropDynamicHeight:'1', backdropStyle:'0'}
+      );
+      win.SENREN_COMPACT_VIEW = true;
+      const init = section(back, '    function init() {', '    window.senrenLoadSettingsMenu');
+      const calls = [...new Set([...init.matchAll(/^      (\w+)\(\);/gm)].map(m => m[1]))];
+      win.Function(...calls, 'collectGlossaryImages', 'dynamicCardHeight', init + '\ninit();')(
+        ...calls.map(() => () => {}), () => {}, height
+      );
+      await pause();
+      assert(wrap._senrenHeightObserver, 'Backdrop height observer missing in narrow startup');
+      for (const width of [1280, 390, 1280]) {
+        await resize(width);
+        const expected = pictures.querySelector('img').offsetHeight - 20;
+        assert(parseFloat(wrap.style.minHeight) === expected, 'Backdrop height did not track resized picture');
+      }
+    });
+    const interactionCode = section(back, '  function enableInteractions() {', '  // Adjusts word size');
+    await scenario('Expanded panels', 1280, async ({win, doc, resize}) => {
+      const text = 'A sentence that must wrap onto several more lines after the review window becomes narrower. '.repeat(8);
+      doc.body.innerHTML = `<style>#notes,#sentenceEng{overflow:hidden;max-height:0;font:20px/1.5 sans-serif}</style><div class="back"><div id="formattedSentence">Sentence</div><div id="sentenceEng" class="is-collapsed">${text}</div><div id="notes" class="is-collapsed">${text}</div></div>`;
+      win.Function('senrenConfig', interactionCode + '\nenableInteractions();')({notesDefaultExpanded:'true', translationDefaultExpanded:'true'});
+      await pause();
+      for (const width of [390, 1280, 390]) {
+        await resize(width);
+        for (const id of ['notes', 'sentenceEng']) {
+          const panel = doc.getElementById(id);
+          assert(panel.clientHeight >= panel.scrollHeight - 1, id + ' clipped after narrowing');
+        }
+      }
+      const notes = doc.getElementById('notes');
+      notes.classList.add('is-collapsed'); notes.style.maxHeight = '0px';
+      await resize(1280);
+      assert(notes.style.maxHeight === '0px', 'Resizing opened collapsed notes');
+      win.senrenCardController.abort();
+      const previous = doc.getElementById('sentenceEng').style.maxHeight;
+      await resize(390);
+      assert(doc.getElementById('sentenceEng').style.maxHeight === previous, 'Resize handler survived card cleanup');
+    });
+    await scenario('Backdrop header misc-info trigger', 1280, async ({win, doc, resize}) => {
+      doc.body.innerHTML = '<div class="back"><div class="header">Controls</div><div class="misc-info" style="max-height:0;overflow:hidden">Source information</div></div>';
+      win.Function('senrenConfig', interactionCode + '\nenableInteractions();')({enableBackdropLayout:'1', backdropStyle:'0', miscInfoDefaultExpanded:'false'});
+      const header = doc.querySelector('.header'), info = doc.querySelector('.misc-info');
+      header.dispatchEvent(new win.PointerEvent('pointerenter', {pointerType:'mouse'})); await pause();
+      assert(parseFloat(info.style.maxHeight) === 0, 'Wide header unexpectedly revealed misc info');
+      await resize(390);
+      header.dispatchEvent(new win.PointerEvent('pointerenter', {pointerType:'mouse'})); await pause();
+      assert(parseFloat(info.style.maxHeight) > 0, 'Header trigger missing after wide-to-narrow resize');
+      header.dispatchEvent(new win.PointerEvent('pointerleave', {pointerType:'mouse'})); await pause();
+      assert(parseFloat(info.style.maxHeight) === 0, 'Header trigger did not collapse misc info');
+    });
+    result.textContent = failures.length ? 'FAIL: ' + failures.join('; ') : `PASS: ${checks} responsive shortcut, dictionary, backdrop, panel and header checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>
