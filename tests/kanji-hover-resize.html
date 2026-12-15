@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kanji hover across laptop window sizes</title>
+<output id="result">Running…</output>
+<script>
+(async () => {
+  try {
+    const back = await fetch('../_senren_back_v4.7.0.js').then(r => r.text());
+    const capabilityStart = back.indexOf('    window.IS_MOBILE =');
+    const capabilityEnd = back.indexOf('    const delayedFunctions =', capabilityStart);
+    const deferredStart = back.indexOf('    function initDeferred() {');
+    const deferredEnd = back.indexOf('\n    init();', deferredStart);
+    if ([capabilityStart, capabilityEnd, deferredStart, deferredEnd].includes(-1)) throw Error('Startup code not found');
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const wait = async predicate => {
+      for (let i = 0; i < 150 && !predicate(); i++) await new Promise(r => setTimeout(r, 10));
+      assert(predicate(), 'Hover did not initialize at narrow laptop width');
+    };
+    for (const touchOnly of [false, true]) {
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'width:390px;height:600px;border:0';
+      document.body.append(frame);
+      const win = frame.contentWindow;
+      const doc = win.document;
+      const base = doc.createElement('base');
+      base.href = new URL('../', location.href).href;
+      doc.head.append(base);
+      doc.body.innerHTML = '<div class="back"><div id="word"><span><span class="word-reading-stack"><span class="ruby-base-word">幾度</span><span class="word-reading">いくど</span></span></span></div><div id="kanji-tooltip" style="display:none"></div></div>';
+      win.senrenCardController = new win.AbortController();
+      win.senrenConfig = {enableKanjiHover:'true'};
+      win.senrenGetReadingText = el => el.textContent;
+      win.senrenDrawPitchLines = () => {};
+      win.senrenInitDeferred = () => {};
+      let requests = 0;
+      win.fetch = async () => {
+        requests++;
+        return new win.Response(JSON.stringify({result:[], error:null}));
+      };
+      if (touchOnly) {
+        const matchMedia = win.matchMedia.bind(win);
+        win.matchMedia = query => query === '(hover: none)' ? {matches:true} : matchMedia(query);
+      }
+      const initialize = () => win.Function('delayedFunctions', 'collectGlossaryImages',
+        back.slice(capabilityStart, capabilityEnd) + back.slice(deferredStart, deferredEnd) + '\ninitDeferred();'
+      )(callback => callback(), () => {});
+      initialize();
+      assert(win.SENREN_COMPACT_VIEW, 'Narrow layout was not exercised');
+      if (touchOnly) {
+        await new Promise(r => setTimeout(r, 200));
+        assert(!doc.querySelector('.kanji'), 'Touch-only device loaded hover');
+        assert(!doc.querySelector('script[src*="kanji_hover"]'), 'Touch-only device requested hover script');
+      } else {
+        await wait(() => doc.querySelector('.kanji'));
+        assert(requests === 0, 'Hover queried collection before mouse interaction');
+        const hover = async () => {
+          doc.querySelector('.kanji').dispatchEvent(new win.MouseEvent('mouseover', {bubbles:true}));
+          await wait(() => doc.querySelector('#kanji-tooltip').style.display === 'block');
+          assert(doc.querySelector('#kanji-tooltip').classList.contains('active'), 'Tooltip did not open');
+        };
+        await hover();
+        for (const width of [1280, 390, 1280]) {
+          frame.style.width = width + 'px';
+          await new Promise(r => requestAnimationFrame(r));
+          assert(win.innerWidth === width, 'Frame resize failed');
+          await hover();
+        }
+        // Reused reviewer: next card initializes the already-loaded module at narrow width.
+        frame.style.width = '390px';
+        win.senrenCardController.abort();
+        win.senrenCardController = new win.AbortController();
+        doc.querySelector('.ruby-base-word').textContent = '漢字';
+        initialize();
+        await wait(() => doc.querySelector('.kanji')?.textContent === '漢');
+        await hover();
+      }
+      win.senrenCardController.abort();
+      frame.remove();
+    }
+    result.textContent = `PASS: ${checks} laptop resize and touch-only checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>

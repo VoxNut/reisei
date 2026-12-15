@@ -4073,7 +4073,10 @@ var senrenConfig = {};
               }
 
               // Kanji hover
-              if (!window.SENREN_COMPACT_VIEW && window.SENREN_HAS_HOVER) {
+              // Window width controls layout, not mouse-hover availability.
+              // Initialize even in a narrow desktop window so widening the
+              // reviewer does not leave this card without hover handlers.
+              if (window.SENREN_HAS_HOVER) {
                 if (window.senrenInitKanjiHover) {
                   window.senrenInitKanjiHover();
                 } else {
