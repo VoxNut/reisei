@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Image shortcut across laptop window sizes</title>
+<output id="result">Running…</output>
+<script>
+(async () => {
+  try {
+    const [back, deferred] = await Promise.all([
+      fetch('../_senren_back_v4.7.0.js').then(r => r.text()),
+      fetch('../_senren_deferred_v4.7.0.js').then(r => r.text()),
+    ]);
+    const helpersEnd = back.indexOf('  // Theme toggle');
+    const toggleStart = back.indexOf('  function enableImageToggle() {');
+    const toggleEnd = back.indexOf('  // Adjusts the height', toggleStart);
+    if ([helpersEnd, toggleStart, toggleEnd].includes(-1)) throw Error('Image/shortcut code not found');
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'width:390px;height:500px;border:0';
+    document.body.append(frame);
+    const win = frame.contentWindow, doc = win.document;
+    const saved = localStorage.getItem('senrenImageHidden');
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const run = source => { const script = doc.createElement('script'); script.textContent = source; doc.body.append(script); script.remove(); };
+    const press = (key = 'm', options = {}) => {
+      const event = new win.KeyboardEvent('keydown', {key, bubbles:true, cancelable:true, ...options});
+      doc.activeElement.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    try {
+      run(back.slice(0, helpersEnd));
+      for (const width of [390, 1280, 390]) {
+        frame.style.width = width + 'px';
+        await new Promise(requestAnimationFrame);
+        win.senrenCardController?.abort();
+        win.senrenCardController = new win.AbortController();
+        localStorage.setItem('senrenImageHidden', 'false');
+        doc.body.innerHTML = '<div class="back"><div class="header"><button class="show-btn">Show image</button></div><div class="picture-container"><button class="hide-btn">Hide image</button></div><textarea></textarea></div>';
+        const wrap = doc.querySelector('.back'), show = doc.querySelector('.show-btn');
+        win.SENREN_COMPACT_VIEW = win.matchMedia('(max-width:1050px)').matches;
+        win.SENREN_HAS_HOVER = true;
+        win.senrenConfig = {toggleImageKey:'M'};
+        win.Function('ELS', 'dynamicCardHeight', back.slice(toggleStart, toggleEnd) + '\nenableImageToggle();')(
+          {back:wrap, pictureContainer:doc.querySelector('.picture-container')}, () => {}
+        );
+        if (!win.senrenInitDeferred) run(deferred);
+        else win.senrenInitDeferred();
+        const checkToggle = () => {
+          assert(!wrap.classList.contains('image-removed'), 'Image initially hidden');
+          assert(press(), `M not registered at ${win.innerWidth}px`);
+          assert(wrap.classList.contains('image-removed') && localStorage.getItem('senrenImageHidden') === 'true', 'M did not hide/persist image');
+          assert(show.style.display === 'flex', 'M did not reveal image control');
+          show.click();
+          assert(!wrap.classList.contains('image-removed') && localStorage.getItem('senrenImageHidden') === 'false', 'Button and shortcut state disagree');
+          show.blur();
+        };
+        checkToggle();
+        for (const resized of [1280, 390, 1280]) {
+          frame.style.width = resized + 'px';
+          await new Promise(requestAnimationFrame);
+          assert(win.innerWidth === resized, 'Window did not resize');
+          checkToggle();
+        }
+        // Reinitializing the same card must not register duplicate toggles.
+        win.senrenInitDeferred();
+        checkToggle();
+        doc.querySelector('textarea').focus();
+        assert(!press() && !wrap.classList.contains('image-removed'), 'M interrupted typing');
+        doc.activeElement.blur();
+        assert(!press('m', {ctrlKey:true}) && !wrap.classList.contains('image-removed'), 'M ignored modifier configuration');
+        win.senrenConfig.toggleImageKey = 'N';
+        assert(!press(), 'Old shortcut remained after settings update');
+        assert(press('n') && wrap.classList.contains('image-removed'), 'Configured shortcut did not apply');
+        win.senrenCardController.abort();
+        assert(!press('n'), 'Shortcut survived card cleanup');
+      }
+    } finally {
+      if (saved === null) localStorage.removeItem('senrenImageHidden');
+      else localStorage.setItem('senrenImageHidden', saved);
+      frame.remove();
+    }
+    result.textContent = `PASS: ${checks} image shortcut, resize, settings and lifecycle checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>

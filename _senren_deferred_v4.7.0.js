@@ -764,7 +764,9 @@
     window.senrenInitDictionaryHover(back);
     enableImageSwitching();
     enableLightbox();
-    if (!window.SENREN_COMPACT_VIEW) enableCustomShortcuts();
+    // A compact layout can still have a keyboard (for example, a resized
+    // laptop window). Keep shortcuts available independently of card width.
+    enableCustomShortcuts();
     filterTinyImages();
   }
 

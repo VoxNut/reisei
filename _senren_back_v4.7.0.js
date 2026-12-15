@@ -4068,7 +4068,7 @@ var senrenConfig = {};
                 window.senrenInitDeferred();
               } else {
                 const script = document.createElement("script");
-                script.src = "_senren_deferred_v4.7.0.js?v=20261109.2";
+                script.src = "_senren_deferred_v4.7.0.js?v=20261215.1";
                 document.body.appendChild(script);
               }
 
