@@ -1,0 +1,12 @@
+/* Append to Yomitan's Appearance > Configure custom CSS > Popup CSS.
+   Uses the existing Windows installation; extension-relative Anki media URLs
+   cannot load fonts in a Yomitan browser popup. */
+@font-face {
+  font-family: "Yomitan WaseiKanji Gaiji";
+  src: local("WaseiKanji Gaiji"), local("WaseiKanjiGaiji-Regular");
+}
+
+:is([data-dictionary^="和製漢字の辞典"], [data-details^="和製漢字の辞典"])
+  [data-sc-class~="gaiji_font"] {
+  font-family: "Yomitan WaseiKanji Gaiji", sans-serif !important;
+}

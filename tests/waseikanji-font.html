@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Waseikanji private-use font regression</title>
+<link rel="stylesheet" href="../style.css">
+<output id="result">Running…</output>
+<div id="fixture"></div>
+<script>
+(async () => {
+  try {
+    const glyph = '\u{F0284}'; // W+644, あからさま in the supplied dictionary.
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const raster = (family, text) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 100;
+      const ctx = canvas.getContext('2d');
+      ctx.font = `64px "${family}"`;
+      ctx.fillText(text, 4, 76);
+      return canvas.toDataURL();
+    };
+    // This separate face exercises the media copy even on machines with the
+    // font installed. A successful CSS font-family string alone is not proof
+    // that the requested character has a glyph.
+    const mediaFont = new FontFace('Wasei media test', 'url(../_WaseiKanjiGaiji.otf)');
+    await mediaFont.load();
+    document.fonts.add(mediaFont);
+    const expected = raster('Wasei media test', glyph);
+    assert(expected !== raster('Wasei media test', '\u{F0000}'), 'W+644 rendered as the missing-glyph box');
+    for (const theme of ['nord', 'focus']) {
+      document.documentElement.dataset.senrenTheme = theme;
+      document.documentElement.classList.toggle('custom-dark-mode', theme === 'focus');
+      fixture.innerHTML = `<div class="yomitan-glossary" style="font-family:serif"><div data-dictionary="和製漢字の辞典"><span id="gaiji" data-sc-class="headword_gaiji gaiji_font">${glyph}</span><span id="normal">あからさま</span></div><div data-dictionary="Other"><span id="other" data-sc-class="gaiji_font">普通</span></div></div>`;
+      const font = getComputedStyle(document.getElementById('gaiji')).fontFamily;
+      assert(font.includes('Senren WaseiKanji Gaiji'), 'Glossary inheritance overrode the gaiji font');
+      assert((await document.fonts.load('64px "Senren WaseiKanji Gaiji"', glyph)).length > 0, 'Senren font did not load');
+      assert(raster('Senren WaseiKanji Gaiji', glyph) === expected, 'Senren displayed a different glyph');
+      assert(getComputedStyle(document.getElementById('normal')).fontFamily === 'serif', 'Normal dictionary text font changed');
+      assert(getComputedStyle(document.getElementById('other')).fontFamily === 'serif', 'Other dictionaries were affected');
+    }
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = '../yomitan-waseikanji-font.css';
+    await new Promise((resolve, reject) => { css.onload = resolve; css.onerror = reject; document.head.append(css); });
+    for (const attr of ['data-dictionary', 'data-details']) {
+      fixture.innerHTML = `<div ${attr}="和製漢字の辞典"><span data-sc-class="headword_gaiji gaiji_font">${glyph}</span></div>`;
+      assert(getComputedStyle(fixture.querySelector('span')).fontFamily.includes('Yomitan WaseiKanji Gaiji'), 'Yomitan font patch missed its dictionary wrapper');
+    }
+    // Browser popup patch uses the installed font instead of a nonexistent
+    // extension-relative URL pointing at an Anki media file.
+    assert((await document.fonts.load('64px "Yomitan WaseiKanji Gaiji"', glyph)).length > 0, 'Installed Yomitan font unavailable');
+    assert(raster('Yomitan WaseiKanji Gaiji', glyph) === expected, 'Yomitan displayed the wrong glyph');
+    result.textContent = `PASS: ${checks} private-use glyph, media fallback and scoped font checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>

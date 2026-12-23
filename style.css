@@ -14,6 +14,16 @@
   src: url("_NotoSerifJP.ttf");
 }
 
+/* This dictionary assigns its unencoded characters to its own private-use font.
+   Keep a media copy for reviewers on devices without the installed font. */
+@font-face {
+  font-family: "Senren WaseiKanji Gaiji";
+  src: local("WaseiKanji Gaiji"),
+    local("WaseiKanjiGaiji-Regular"),
+    url("_WaseiKanjiGaiji.otf") format("opentype");
+  font-display: swap;
+}
+
 /* Custom Variables for Styling */
 :root {
   /* CARD NOTE */
@@ -8772,6 +8782,11 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
 /* Force dictionary entries to inherit the main card font */
 .yomitan-glossary [data-dictionary] * {
   font-family: inherit !important;
+}
+
+/* Preserve the dictionary's private-use glyphs when applying the main font. */
+.yomitan-glossary [data-dictionary^="和製漢字の辞典"] [data-sc-class~="gaiji_font"] {
+  font-family: "Senren WaseiKanji Gaiji", sans-serif !important;
 }
 
 /* iPad Air 5 / tablet layout */
