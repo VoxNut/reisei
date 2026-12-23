@@ -671,6 +671,30 @@
     window.senrenBackKeyHandler = (e) => {
       if (utils.isTyping()) return;
 
+      // Use the existing image controls so keyboard and mouse navigation share
+      // the current image, wrapping, filtering, and lightbox behavior.
+      if ((e.key === "9" || e.key === "0") && !e.ctrlKey && !e.altKey &&
+          !e.metaKey && !e.shiftKey && !e.repeat) {
+        if (document.activeElement?.matches("select") ||
+            document.activeElement?.isContentEditable ||
+            document.querySelector("#senren-settings-modal.active")) return;
+        const images = document.querySelectorAll(".picture-container img:not(.senren-filtered-image)");
+        if (images.length < 2) return;
+        const lightbox = document.getElementById("lightbox");
+        const inLightbox = lightbox?.classList.contains("active");
+        if (inLightbox && lightbox.querySelector(".lightbox-grid")) return;
+        if (!inLightbox && document.querySelector(".back.image-removed")) return;
+        const direction = e.key === "9" ? "left" : "right";
+        const button = document.querySelector(inLightbox
+          ? `#lightbox .lightbox-nav.${direction}`
+          : `.picture-container .nav-arrow.${direction}`);
+        if (!button) return;
+        e.preventDefault();
+        e.stopPropagation();
+        button.click();
+        return;
+      }
+
       const shortcuts = [
         { key: senrenConfig.toggleSettingsKey, action: actions.settings },
         {

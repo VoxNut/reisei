@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Previous and next image shortcuts</title>
+<output id="result">Running…</output>
+<div id="fixture"></div>
+<script>
+(async () => {
+  try {
+    const [back, deferred] = await Promise.all([
+      fetch('../_senren_back_v4.7.0.js').then(r => r.text()),
+      fetch('../_senren_deferred_v4.7.0.js').then(r => r.text()),
+    ]);
+    const helpersEnd = back.indexOf('  // Theme toggle');
+    if (helpersEnd < 0) throw Error('Shortcut helpers missing');
+    const run = source => { const script = document.createElement('script'); script.textContent = source; document.body.append(script); script.remove(); };
+    run(back.slice(0, helpersEnd));
+    const image = color => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/></svg>`);
+    const press = (key, options = {}) => {
+      const event = new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true, ...options});
+      document.activeElement.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    for (const compact of [true, false, true]) {
+      window.senrenCardController?.abort();
+      window.senrenCardController = new AbortController();
+      window.SENREN_COMPACT_VIEW = compact;
+      window.senrenConfig = {collectGlossaryImages:'true'};
+      fixture.innerHTML = `<div class="back"><div class="picture-container"><img src="${image('red')}" style="display:block"><img class="senren-filtered-image" src="${image('black')}" style="display:none"><img src="${image('green')}" style="display:none"><img src="${image('blue')}" style="display:none"><button class="nav-arrow left">Left</button><button class="nav-arrow right">Right</button></div><div id="lightbox"><img id="lightbox-img"><button class="lightbox-nav left">Left</button><button class="lightbox-nav right">Right</button><button id="show-all">Show All</button></div><textarea></textarea><select><option>One</option></select><div contenteditable="true" tabindex="0">Edit</div></div>`;
+      if (!window.senrenInitDeferred) run(deferred);
+      else window.senrenInitDeferred();
+      const pictures = [...fixture.querySelectorAll('.picture-container img:not(.senren-filtered-image)')];
+      const visible = () => pictures.findIndex(img => getComputedStyle(img).display !== 'none');
+      assert(press('0') && visible() === 1, '0 did not advance exactly once');
+      assert(press('9') && visible() === 0, '9 did not go back');
+      assert(press('9') && visible() === 2, 'Previous image did not wrap');
+      assert(press('0') && visible() === 0, 'Next image did not wrap');
+      assert(getComputedStyle(fixture.querySelector('.senren-filtered-image')).display === 'none', 'Filtered image was shown');
+      fixture.querySelector('.nav-arrow.right').click();
+      assert(press('0') && visible() === 2, 'Keyboard did not follow mouse navigation');
+      window.senrenInitDeferred();
+      window.senrenRefreshPictures();
+      await new Promise(requestAnimationFrame);
+      assert(press('0') && visible() === 0, 'Picture refresh duplicated shortcut handlers');
+      for (const options of [{ctrlKey:true}, {altKey:true}, {metaKey:true}, {shiftKey:true}, {repeat:true}]) assert(!press('0', options) && visible() === 0, 'Modified/repeated key changed image');
+      for (const selector of ['textarea', 'select', '[contenteditable]']) {
+        fixture.querySelector(selector).focus();
+        assert(!press('0') && visible() === 0, 'Shortcut interrupted an editable control');
+        document.activeElement.blur();
+      }
+      const modal = document.createElement('div'); modal.id = 'senren-settings-modal'; modal.className = 'active'; fixture.append(modal);
+      assert(!press('0') && visible() === 0, 'Shortcut ran inside settings'); modal.remove();
+      fixture.querySelector('.back').classList.add('image-removed');
+      assert(!press('0'), 'Shortcut ran while card images hidden');
+      fixture.querySelector('.back').classList.remove('image-removed');
+      pictures[0].click();
+      const lb = fixture.querySelector('#lightbox'), lbImage = fixture.querySelector('#lightbox-img');
+      assert(lb.classList.contains('active'), 'Lightbox did not open');
+      assert(press('9') && lbImage.src === pictures[2].src, '9 did not navigate lightbox');
+      assert(press('0') && lbImage.src === pictures[0].src, '0 did not navigate lightbox');
+      assert(visible() === 0, 'Lightbox key also changed the card image');
+      fixture.querySelector('#show-all').click();
+      assert(!press('0'), 'Shortcut changed image in lightbox grid');
+      lb.classList.remove('active');
+      pictures.slice(1).forEach(img => img.remove());
+      assert(!press('9') && !press('0'), 'Shortcut intercepted keys with only one image');
+      pictures[0].remove();
+      assert(!press('0'), 'Shortcut intercepted a card without images');
+      window.senrenCardController.abort();
+      assert(!press('0'), 'Shortcut survived card cleanup');
+    }
+    result.textContent = `PASS: ${checks} image navigation, wrapping, lightbox and keyboard guard checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>
