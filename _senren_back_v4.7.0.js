@@ -209,6 +209,28 @@ var senrenConfig = {};
     if (back) back.classList.add("images-ready");
   }
 
+  // Keep image-file links inside the reviewer instead of opening a browser.
+  // Delegation also covers dictionaries mounted later, without scanning images.
+  function disableImageLinkNavigation() {
+    const back = document.querySelector(".back");
+    if (!back || back._senrenImageLinksDisabled) return;
+    back._senrenImageLinksDisabled = true;
+    const preventNavigation = (event) => {
+      const link = event.target.closest?.("a[href]");
+      if (!link || !back.contains(link)) return;
+      const href = link.getAttribute("href").trim();
+      const imageFile = /\.(?:svg|png|jpe?g|gif|webp|avif|apng|bmp|ico|tiff?|jxl|heic)(?:[?#]|$)/i.test(href) ||
+        /^data:image\//i.test(href);
+      const linkedImage = link.querySelector("img");
+      if (!imageFile && !(linkedImage &&
+          (link.href === linkedImage.src || link.href === linkedImage.currentSrc))) return;
+      event.preventDefault();
+    };
+    const options = {capture:true, signal:window.senrenCardController?.signal};
+    back.addEventListener("click", preventNavigation, options);
+    back.addEventListener("auxclick", preventNavigation, options);
+  }
+
   // Manages cycling between Selection Text, Definition, and Glossary
   function prepareDictionarySources() {
     document.querySelectorAll("template.senren-dictionary-source").forEach((source) => {
@@ -4015,6 +4037,7 @@ var senrenConfig = {};
 
     // Initializes immediate functions
     function init() {
+      disableImageLinkNavigation();
       darkMode();
       prepareDictionarySources();
       dictionaryTitle();

@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Card-back image link navigation</title>
+<output id="result">Running…</output>
+<div id="fixture"></div>
+<script>
+(async () => {
+  try {
+    const source = await fetch('../_senren_back_v4.7.0.js').then(r => r.text());
+    const start = source.indexOf('  function disableImageLinkNavigation() {');
+    const end = source.indexOf('  // Manages cycling', start);
+    if (start < 0 || end < 0) throw Error('Image-link guard missing');
+    const install = new Function(source.slice(start, end) + '\ndisableImageLinkNavigation();');
+    const image = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const blocked = (target, type = 'click', options = {}) => {
+      // Record prevention before this test's safety listener cancels any real
+      // navigation; this also catches a broken guard without opening browsers.
+      let prevented;
+      const probe = event => { prevented = event.defaultPrevented; event.preventDefault(); };
+      target.addEventListener(type, probe, {once:true});
+      const EventType = options.pointerType ? PointerEvent : MouseEvent;
+      target.dispatchEvent(new EventType(type, {bubbles:true, cancelable:true, ...options}));
+      return prevented;
+    };
+    for (const compact of [true, false, true]) {
+      window.senrenCardController?.abort();
+      window.senrenCardController = new AbortController();
+      window.SENREN_COMPACT_VIEW = compact;
+      fixture.innerHTML = `<div class="back"><div id="glossary"><a id="pitch" target="_blank" href="yomitan_dictionary_media_0.svg"><span><img src="${image}"></span><span class="label">Image</span></a><a id="png" href="dictionary.PNG?size=1#image"><img src="${image}"></a><a id="data" href="${image}"><img src="${image}"></a><a id="same" href="/media/extensionless"><img src="/media/extensionless"></a><a id="text-image" href="/picture.webp">View image</a></div><a id="website" href="https://example.test/dictionary"><img src="${image}">Dictionary website</a><a id="audio" href="playsound:a:0"><img src="${image}">Replay</a><a id="word" href="https://example.test/word">Word reference</a><div class="picture-container"><a id="picture" href="image.jpg"><img src="${image}"></a></div></div><div class="front"><a id="front-image" href="front.png"><img src="${image}"></a></div>`;
+      install(); install();
+      const card = fixture.querySelector('.back');
+      const find = id => fixture.querySelector('#' + id);
+      assert(blocked(find('pitch').querySelector('img')), 'Clicking pitch image opened its file');
+      assert(blocked(find('pitch').querySelector('.label')), 'Image link label was still navigable');
+      assert(blocked(find('pitch'), 'click', {ctrlKey:true}), 'Ctrl+click opened image');
+      assert(blocked(find('pitch'), 'auxclick', {button:1}), 'Middle-click opened image');
+      assert(blocked(find('pitch'), 'click', {detail:0}), 'Keyboard activation opened image');
+      assert(blocked(find('pitch'), 'click', {pointerType:'touch'}), 'Touch-generated click opened image');
+      for (const id of ['png', 'data', 'same', 'text-image']) assert(blocked(find(id)), id + ' image link was not blocked');
+      for (const id of ['website', 'audio', 'word', 'front-image']) assert(!blocked(find(id)), id + ' navigation was incorrectly blocked');
+      let viewerClicks = 0;
+      find('picture').querySelector('img').onclick = () => viewerClicks++;
+      assert(blocked(find('picture').querySelector('img')) && viewerClicks === 1, 'Internal image viewer click was lost');
+      const late = document.createElement('a'); late.href = 'late-dictionary.png'; late.textContent = 'Late image';
+      card.append(late);
+      assert(blocked(late), 'Switched dictionary image link was not blocked');
+      window.senrenCardController.abort();
+      assert(!blocked(late), 'Image-link listener survived card cleanup');
+    }
+    result.textContent = `PASS: ${checks} image-link, mouse, touch, keyboard and lazy-dictionary checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>
