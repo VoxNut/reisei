@@ -2951,6 +2951,45 @@ var senrenConfig = {};
     return new Set(entries.map((entry) => entry.pitchType));
   };
 
+  // Copy only the selected base text, without ruby readings or fallback brackets.
+  function enableSentenceCopy() {
+    const sentence = document.getElementById("formattedSentence");
+    if (!sentence || sentence._senrenCopyBound) return;
+    sentence._senrenCopyBound = true;
+    document.addEventListener("copy", (event) => {
+      const active = document.activeElement;
+      if (!event.clipboardData || active?.matches("input, textarea, select") ||
+          active?.isContentEditable || !sentence.isConnected) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      const ranges = Array.from({length:selection.rangeCount}, (_, i) => selection.getRangeAt(i));
+      if (ranges.some(range => !sentence.contains(range.startContainer) ||
+          !sentence.contains(range.endContainer))) return;
+      const parts = [];
+      for (const range of ranges) {
+        const walker = document.createTreeWalker(sentence, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+            if (element?.closest("rt, rp, style, script")) return NodeFilter.FILTER_REJECT;
+            return node.nodeType === Node.TEXT_NODE || node.nodeName === "BR"
+              ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+          },
+        });
+        let node;
+        while ((node = walker.nextNode())) {
+          if (!range.intersectsNode(node)) continue;
+          if (node.nodeName === "BR") { parts.push("\n"); continue; }
+          const start = node === range.startContainer ? range.startOffset : 0;
+          const end = node === range.endContainer ? range.endOffset : node.length;
+          parts.push(node.data.slice(start, end));
+        }
+      }
+      event.clipboardData.clearData();
+      event.clipboardData.setData("text/plain", parts.join(""));
+      event.preventDefault();
+    }, {capture:true, signal:window.senrenCardController?.signal});
+  }
+
   // Highlight the target word in the furigana sentence
   function highlightFurigana() {
     const sentence = document.getElementById("hiddenSentence")?.innerHTML || "";
@@ -4049,6 +4088,7 @@ var senrenConfig = {};
       muteSentence();
       splitTags();
       highlightFurigana();
+      enableSentenceCopy();
       renderBackReading();
       dynamicWordSize();
       alternativePitchStyle();

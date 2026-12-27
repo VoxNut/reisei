@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Copy sentence base text without furigana</title>
+<output id="result">Running…</output>
+<div id="fixture" class="back"></div>
+<script>
+(async () => {
+  try {
+    const source = await fetch('../_senren_back_v4.7.0.js').then(r => r.text());
+    const start = source.indexOf('  function enableSentenceCopy() {');
+    const end = source.indexOf('  // Highlight the target word', start);
+    if (start < 0 || end < 0) throw Error('Sentence copy handler missing');
+    const install = new Function(source.slice(start, end) + '\nenableSentenceCopy();');
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const select = range => { const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); };
+    const copy = () => {
+      const data = new DataTransfer(); data.setData('text/plain', 'DEFAULT');
+      data.setData('text/html', '<ruby>相変<rt>あいか</rt></ruby>わらず');
+      const event = new ClipboardEvent('copy', {bubbles:true, cancelable:true, clipboardData:data});
+      document.dispatchEvent(event);
+      return {text:data.getData('text/plain'), html:data.getData('text/html'), handled:event.defaultPrevented};
+    };
+    for (const compact of [true, false, true]) {
+      window.senrenCardController?.abort(); window.senrenCardController = new AbortController();
+      window.SENREN_COMPACT_VIEW = compact;
+      fixture.innerHTML = '<span id="formattedSentence">表情は<span class="highlight" id="word"><ruby><rb>相変</rb><rp>（</rp><rt>あいか</rt><rp>）</rp></ruby>わらず</span>薄い。<br>次の行。</span><span id="other">Other field</span><textarea></textarea><div contenteditable="true" tabindex="0">Editor</div>';
+      install(); install();
+      const sentence = document.getElementById('formattedSentence'), word = document.getElementById('word');
+      let range = document.createRange(); range.selectNodeContents(word); select(range);
+      assert(copy().text === '相変わらず', '相変わらず included its furigana or lost okurigana');
+      assert(copy().html === '', 'Rich-text paste could still include furigana');
+      range.selectNodeContents(sentence); select(range);
+      assert(copy().text === '表情は相変わらず薄い。\n次の行。', 'Whole sentence lost text/line break or included annotations');
+      range.setStart(word.querySelector('rb').firstChild, 1); range.setEnd(word.querySelector('rb').firstChild, 2); select(range);
+      assert(copy().text === '変', 'Partial kanji selection was expanded or lost');
+      range.setStart(word.querySelector('rt').firstChild, 1); range.setEnd(word.lastChild, 2); select(range);
+      assert(copy().text === 'わら', 'Range starting inside furigana leaked the reading');
+      range.selectNodeContents(word.querySelector('rt')); select(range);
+      assert(copy().text === '', 'Reading-only selection leaked furigana');
+      range.selectNodeContents(word); select(range);
+      for (const selector of ['textarea', '[contenteditable]']) {
+        fixture.querySelector(selector).focus();
+        assert(!copy().handled, 'Sentence handler intercepted editable text'); document.activeElement.blur();
+      }
+      range.selectNodeContents(document.getElementById('other')); select(range);
+      assert(!copy().handled, 'Other field copy was changed');
+      range.setStart(word.querySelector('rb').firstChild, 0); range.setEnd(document.getElementById('other').firstChild, 5); select(range);
+      assert(!copy().handled, 'Selection crossing fields was rewritten');
+      sentence.innerHTML = '<ruby>部屋<rt>へや</rt></ruby>では、  そのまま。';
+      range.selectNodeContents(sentence); select(range);
+      assert(copy().text === '部屋では、  そのまま。', 'Updated scene, implicit ruby base or spaces were mishandled');
+      window.senrenCardController.abort();
+      assert(!copy().handled, 'Copy handler survived the card');
+    }
+    getSelection().removeAllRanges();
+    result.textContent = `PASS: ${checks} plain-copy, partial-selection, ruby, scope and lifecycle checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>

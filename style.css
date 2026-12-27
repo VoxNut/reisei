@@ -1710,6 +1710,11 @@ img {
   -webkit-touch-callout: default;
 }
 
+.back #formattedSentence :is(rt, rp) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .sentence-container {
   margin: 0.85rem 0;
   margin-left: 5px;

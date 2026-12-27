@@ -30,7 +30,7 @@
     for (const theme of ['nord', 'focus']) {
       document.documentElement.dataset.senrenTheme = theme;
       document.documentElement.classList.toggle('custom-dark-mode', theme === 'focus');
-      for (const element of [sentence, ...sentence.querySelectorAll('*')]) assert(getComputedStyle(element).userSelect === 'text', 'Sentence/ruby text cannot be selected');
+      for (const element of [sentence, ...sentence.querySelectorAll('*')]) assert(getComputedStyle(element).userSelect === (element.matches('rt, rp') ? 'none' : 'text'), 'Base text selection or annotation exclusion failed');
       window.getSelection().removeAllRanges();
       translation.classList.add('is-collapsed');
       sentence.dispatchEvent(new MouseEvent('click', {bubbles:true, detail:1}));
