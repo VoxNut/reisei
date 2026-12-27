@@ -765,10 +765,12 @@ var senrenConfig = {};
         if (trigger.dataset.hasToggleListener) return;
         trigger.dataset.hasToggleListener = "true";
 
-        trigger.addEventListener("click", () => {
+        trigger.addEventListener("click", (event) => {
           if (!trigger.classList.contains(clickable)) {
             return;
           }
+          const selection = window.getSelection();
+          if (event.detail > 1 || (selection && !selection.isCollapsed)) return;
 
           requestAnimationFrame(() => {
             const isCollapsed = target.classList.contains("is-collapsed");

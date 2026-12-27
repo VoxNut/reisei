@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selectable sentence furigana</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  #fixture {position:relative;margin:30px;padding:15px;font:24px/1.8 sans-serif}
+  #fixture #formattedSentence {display:inline;font-size:24px}
+  #fixture #sentenceEng {transition:none}
+</style>
+<output id="result">Running…</output>
+<div id="fixture" class="back">
+  <div id="sentence"><span id="formattedSentence" class="tappable">彼は<ruby>静<rt>しず</rt></ruby>かな<ruby>部屋<rt>へや</rt></ruby>で本を読んでいる。</span></div>
+  <div id="sentenceEng" class="is-collapsed">He is reading a book in a quiet room.</div>
+</div>
+<script>
+(async () => {
+  try {
+    const source = await fetch('../_senren_back_v4.7.0.js').then(r => r.text());
+    const start = source.indexOf('  function enableInteractions() {');
+    const end = source.indexOf('  // Adjusts word size', start);
+    if (start < 0 || end < 0) throw Error('Interaction code missing');
+    window.senrenCardController = new AbortController();
+    new Function('senrenConfig', source.slice(start, end) + '\nenableInteractions();')({});
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    const sentence = document.getElementById('formattedSentence');
+    const translation = document.getElementById('sentenceEng');
+    const frame = () => new Promise(requestAnimationFrame);
+    for (const theme of ['nord', 'focus']) {
+      document.documentElement.dataset.senrenTheme = theme;
+      document.documentElement.classList.toggle('custom-dark-mode', theme === 'focus');
+      for (const element of [sentence, ...sentence.querySelectorAll('*')]) assert(getComputedStyle(element).userSelect === 'text', 'Sentence/ruby text cannot be selected');
+      window.getSelection().removeAllRanges();
+      translation.classList.add('is-collapsed');
+      sentence.dispatchEvent(new MouseEvent('click', {bubbles:true, detail:1}));
+      await frame();
+      assert(!translation.classList.contains('is-collapsed'), 'Normal click stopped opening translation');
+      for (const detail of [2, 3]) {
+        sentence.dispatchEvent(new MouseEvent('click', {bubbles:true, detail})); await frame();
+        assert(!translation.classList.contains('is-collapsed'), 'Multi-click changed the translation during selection');
+      }
+      const range = document.createRange(); range.selectNodeContents(sentence);
+      window.getSelection().addRange(range);
+      sentence.dispatchEvent(new MouseEvent('click', {bubbles:true, detail:1})); await frame();
+      assert(!translation.classList.contains('is-collapsed'), 'Finishing selection toggled the translation');
+      assert(window.getSelection().toString().includes('本を読んでいる。'), 'Sentence selection lost its ending');
+      window.getSelection().removeAllRanges();
+    }
+    // Capture native copy events during headless browser checks without changing
+    // the user's operating-system clipboard.
+    document.addEventListener('copy', event => {
+      window.copiedSentence = window.getSelection().toString();
+      event.preventDefault();
+    });
+    result.textContent = `PASS: ${checks} selectable sentence, ruby and translation-click checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>

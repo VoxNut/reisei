@@ -1703,8 +1703,11 @@ img {
 }
 
 /* Sentence */
-#formattedSentence {
-  user-select: none;
+.back #formattedSentence,
+.back #formattedSentence * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .sentence-container {
