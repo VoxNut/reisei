@@ -58,6 +58,11 @@ ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div c
       assert(body.getBoundingClientRect().width===before.width&&body.getBoundingClientRect().top===before.top,'Frequency squeezed or moved main card content');
       button.click();assert(!box.open,'Second tap did not close frequency');
       button.click();body.click();assert(!box.open,'Outside tap did not close frequency');
+      const touch=target=>target.dispatchEvent(new win.PointerEvent('pointerdown',{pointerType:'touch',bubbles:true}));
+      button.click();touch(panel.querySelector('li'));assert(box.open,'Inside touch closed frequency');
+      touch(body);assert(!box.open,'Outside touch without a click did not close frequency');
+      body.addEventListener('click',event=>event.stopPropagation(),{once:true});
+      button.click();body.click();assert(!box.open,'Another control swallowed frequency dismissal');
       button.click();doc.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(!box.open,'Escape did not close frequency');
       const mouse=type=>box.dispatchEvent(new win.PointerEvent(type,{pointerType:'mouse'}));
       mouse('pointerenter');checkPanel();mouse('pointerleave');assert(!box.open,'Hover preview stayed open');
@@ -67,10 +72,26 @@ ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div c
       panel.querySelector('ul').insertAdjacentHTML('beforeend','<li>'+ 'LongLabel'.repeat(100) +'</li>' + '<li>Jiten: 712</li>'.repeat(30));
       assert(panel.scrollHeight>panel.clientHeight && panel.scrollWidth<=panel.clientWidth+1,'Long list should scroll vertically');
       button.click();
-      win.senrenCardController.abort();button.click();body.click();
+      win.senrenCardController.abort();button.click();touch(body);body.click();
       assert(box.open,'Old outside-click handler survived card cleanup');
       button.click();
       picture.remove();
+      // Use hit testing: calling .click() directly bypasses invisible overlays.
+      if (width===1280 && win.matchMedia('(hover: hover)').matches) {
+        doc.documentElement.style.setProperty('--auto-hide-left-controls','true');
+        doc.querySelector('.header').insertAdjacentHTML('afterbegin','<span class="left-controls-reveal tappable"></span>');
+        body.innerHTML='<div id="glossary" class="card-b show" style="margin-top:180px;height:120px"><div class="toggle-area left-larger"></div><div class="toggle-area right-larger"></div></div>';
+        for (const size of [1280,591,390,1280]) {
+          frame.style.width=size+'px';await pause();
+          for(const side of ['left','right']) {
+            const area=doc.querySelector('.toggle-area.'+side+'-larger');
+            const r=area.getBoundingClientRect();
+            const x=(Math.max(0,r.left)+Math.min(size,r.right))/2;
+            assert(doc.elementFromPoint(x,r.top+20)===area,side+' dictionary target blocked at '+size);
+          }
+          assert(doc.elementFromPoint(5,25)?.matches('.left-controls-reveal'),'Lost edge reveal at '+size);
+        }
+      }
       const audioCard = theme==='nord';
       if(width>500) doc.documentElement.classList.add(audioCard?'isMac':'isWin');
       const controls = header.replace(/\{\{#audioCard\}\}([\s\S]*?)\{\{\/audioCard\}\}/,audioCard?'$1':'')

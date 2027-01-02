@@ -917,6 +917,16 @@ html[data-senren-theme="focus"] body {
   }
 }
 
+/* In a compact desktop window the controls run across the top. Keep the
+   mouse reveal target beside that row, clear of the dictionary below. */
+@media (hover: hover) and (max-width: 1050px) {
+  .back > .header > .left-controls-reveal {
+    position: absolute;
+    inset: -20px auto 0 -20px;
+    width: 20px;
+  }
+}
+
 /* The front controls form a left column on desktop and a row on smaller
    screens. Settings keeps its desktop shortcut at the bottom left. */
 @media (min-width: 1051px) {

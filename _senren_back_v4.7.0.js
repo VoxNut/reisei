@@ -232,12 +232,15 @@ var senrenConfig = {};
       if (preview && box.open) event.preventDefault();
       preview = false;
     }, {signal});
-    document.addEventListener("click", (event) => {
+    // Card controls can stop clicks, and a touch may never produce a click.
+    const dismissOutside = (event) => {
       if (box.open && !box.contains(event.target)) {
         preview = false;
         box.open = false;
       }
-    }, {signal});
+    };
+    document.addEventListener("pointerdown", dismissOutside, {capture: true, signal});
+    document.addEventListener("click", dismissOutside, {capture: true, signal});
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && box.open) {
         preview = false;
