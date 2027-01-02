@@ -48,14 +48,15 @@
 
     <!-- Frequency Dropdown -->
     <div id="frequency">
-      <div class="frequency-box tappable">
-        <button type="button" class="freqbt" data-freq="{{freqSort}}" aria-label="Show frequency details" aria-expanded="false" aria-controls="frequency-details">
+      {{#frequency}}
+      <details class="frequency-box">
+        <summary class="freqbt tappable" data-freq="{{freqSort}}" aria-label="Frequency {{freqSort}}">
           {{freqSort}} <i class="fas fa-chevron-down arrow"></i>
-        </button>
-        {{#frequency}}
+        </summary>
         <div id="frequency-details" class="frequency-content">{{frequency}}</div>
-        {{/frequency}}
-      </div>
+      </details>
+      {{/frequency}}
+      {{^frequency}}<span class="freqbt" data-freq="{{freqSort}}">{{freqSort}}</span>{{/frequency}}
     </div>
   </div>
   <!-- /HEADER -->
@@ -274,4 +275,4 @@
 <div id="hiddenSentence" style="display: none !important">{{sentence}}</div>
 <div id="hiddenSentenceFurigana" style="display: none !important">{{furigana:sentenceFurigana}}</div>
 
-<script src="_senren_back_v4.7.0.js?v=phone-frequency-hint-1"></script>
+<script src="_senren_back_v4.7.0.js?v=frequency-details-2"></script>

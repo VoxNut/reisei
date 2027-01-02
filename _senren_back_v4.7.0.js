@@ -209,37 +209,40 @@ var senrenConfig = {};
     if (back) back.classList.add("images-ready");
   }
 
-  // Frequency details use a real disclosure on touch devices, rather than
-  // relying on the sticky hover state of a label.
+  // Native details handles taps and keyboard activation even before init.
   function enableFrequencyDetails() {
-    const box = document.querySelector(".back .frequency-box");
-    const button = box?.querySelector(".freqbt");
-    const content = box?.querySelector(".frequency-content");
-    if (!button || !content || box._senrenFrequencyBound) return;
+    const box = document.querySelector(".back details.frequency-box");
+    const summary = box?.querySelector("summary");
+    if (!summary || box._senrenFrequencyBound) return;
     box._senrenFrequencyBound = true;
-    const positionPanel = () => {
-      const header = box.closest(".header");
-      if (header) content.style.setProperty("--senren-frequency-top", `${header.getBoundingClientRect().bottom + 6}px`);
-    };
-    const setOpen = (open) => {
-      if (open) positionPanel();
-      box.classList.toggle("is-open", open);
-      button.setAttribute("aria-expanded", String(open));
-      button.setAttribute("aria-label", open ? "Hide frequency details" : "Show frequency details");
-    };
     const signal = window.senrenCardController?.signal;
-    window.addEventListener("resize", () => {
-      if (box.classList.contains("is-open")) positionPanel();
+
+    // A desktop hover previews the list. The first click pins that preview.
+    let preview = false;
+    box.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || box.open) return;
+      preview = true;
+      box.open = true;
     }, {signal});
-    window.addEventListener("scroll", () => setOpen(false), {signal});
-    button.addEventListener("click", () => setOpen(!box.classList.contains("is-open")), {signal});
+    box.addEventListener("pointerleave", () => {
+      if (preview) box.open = false;
+      preview = false;
+    }, {signal});
+    summary.addEventListener("click", (event) => {
+      if (preview && box.open) event.preventDefault();
+      preview = false;
+    }, {signal});
     document.addEventListener("click", (event) => {
-      if (!box.contains(event.target)) setOpen(false);
+      if (box.open && !box.contains(event.target)) {
+        preview = false;
+        box.open = false;
+      }
     }, {signal});
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && box.classList.contains("is-open")) {
-        setOpen(false);
-        button.focus();
+      if (event.key === "Escape" && box.open) {
+        preview = false;
+        box.open = false;
+        summary.focus();
       }
     }, {signal});
   }

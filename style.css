@@ -1408,6 +1408,8 @@ img {
 .picture-container {
   grid-area: picture;
   position: relative;
+  /* Keep invisible image controls below the reviewer header. */
+  isolation: isolate;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -4703,32 +4705,35 @@ li[data-dictionary="漢検漢字辞典　第二版"]
   background: rgba(255, 255, 255, 0.15);
 }
 
-/* Frequency */
+/* Frequency: keep the rank and list in the same positioning context. */
 #frequency {
   position: fixed;
   right: var(--spacing-xxml);
-  top: 55px;
+  top: var(--spacing-md);
   font-family: var(--sans);
-  z-index: var(--z-index-base);
+  z-index: 6;
 }
 
 .freqbt {
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.2em;
-  position: fixed;
-  top: var(--spacing-md);
-  right: var(--spacing-xxml);
   font-size: var(--frequency-size);
+  line-height: 1.4;
   padding: var(--spacing-ms);
+  border-radius: var(--border-radius-ms);
   color: var(--freq-text-light);
+}
+
+summary.freqbt {
+  list-style: none;
   cursor: pointer;
-  transition:
-    color var(--base-transition),
-    text-shadow var(--base-transition);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.freqbt::-webkit-details-marker {
+  display: none;
 }
 
 .freqbt .fa-chevron-down {
@@ -4740,55 +4745,48 @@ li[data-dictionary="漢検漢字辞典　第二版"]
   color: var(--freq-text);
 }
 
-.frequency-box:hover .freqbt {
+.frequency-box[open] .freqbt {
   color: var(--freq-text-hover-light);
-  text-shadow: 0 0 5px white;
+  background: rgba(128, 128, 128, 0.2);
 }
 
-:is(.card.nightMode, .custom-dark-mode) .frequency-box:hover .freqbt {
+:is(.card.nightMode, .custom-dark-mode) .frequency-box[open] .freqbt {
   color: var(--freq-text-hover);
-  text-shadow: 0 0 5px black;
 }
 
 .frequency-content {
-  visibility: hidden;
-  pointer-events: none;
-  opacity: 0;
-  max-height: 0;
-  padding: 0 var(--spacing-lg);
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 64px);
+  max-height: min(55vh, var(--frequency-max-height));
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 0.55em 0.85em;
+  text-align: left;
+  line-height: 1.45;
+  font-size: var(--frequency-content-size);
   color: var(--freq-text-hover-light);
   background: var(--frequency-bg-light);
   border-radius: var(--border-radius-ms);
-  font-size: var(--frequency-content-size);
-  overflow: hidden;
-  will-change: opacity, max-height, padding;
-  transition:
-    opacity var(--base-transition),
-    max-height var(--base-transition),
-    padding var(--base-transition);
+}
+
+.frequency-content :is(ul, ol) {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.frequency-content li {
+  margin: 0;
+  padding: 0;
 }
 
 :is(.card.nightMode, .custom-dark-mode) .frequency-content {
   color: var(--freq-text-hover);
   background: var(--frequency-bg);
-}
-
-.frequency-box.is-open .frequency-content {
-  visibility: visible;
-  pointer-events: auto;
-  opacity: 1;
-  max-height: var(--frequency-max-height);
-  padding: var(--spacing-lg);
-}
-
-@media (hover: hover) {
-  .frequency-box:hover .frequency-content {
-    visibility: visible;
-    pointer-events: auto;
-    opacity: 1;
-    max-height: var(--frequency-max-height);
-    padding: var(--spacing-lg);
-  }
 }
 
 /* Hides Freq when it's 9999999 or empty */
@@ -7380,29 +7378,6 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     position: unset;
   }
 
-  #frequency {
-    position: unset;
-  }
-
-  .freqbt {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    position: absolute;
-    top: 16px;
-    right: 20px;
-    z-index: var(--z-index-toggle);
-  }
-
-  .frequency-content {
-    align-items: center;
-    position: absolute;
-    top: 61px;
-    right: 20px;
-    /* Keep the open list above pitch-position and other card annotations. */
-    z-index: calc(var(--z-index-base) + 1);
-  }
-
   .glossary-box,
   .definition-box {
     padding: var(--spacing-md);
@@ -7445,6 +7420,11 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     z-index: var(--z-index-toggle);
   }
 
+  /* Keep the rank and list above pitch marks and the glossary fade. */
+  .back > .header {
+    z-index: 6;
+  }
+
   :is(.front, .back)
     > .header
     > :is(
@@ -7460,7 +7440,8 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
   }
 
   :is(.front, .back) > .header > #frequency {
-    position: static;
+    position: relative;
+    inset: auto;
     margin-left: auto;
   }
 
@@ -8068,9 +8049,6 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
   #sentenceEng {
     max-height: 0.5px;
   }
-  .frequency-content {
-    max-height: 0.5px;
-  }
 }
 
 /* Disable Animations */
@@ -8389,11 +8367,6 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
   /* Picture height adjustment */
   .picture-container img {
     max-height: 250px;
-  }
-
-  /* Frequency box */
-  .frequency-box {
-    font-size: 0.8rem;
   }
 
   /* Notes card smaller */
@@ -9125,25 +9098,9 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     align-self: center;
   }
 
-  .back > .header .frequency-box {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .back > .header .freqbt {
-    position: static;
-    inset: auto;
-  }
-
-  /* Keep the phone header height stable if the frequency font loads late. */
-  html.android .back > .header .freqbt {
-    line-height: 1.45;
-  }
-
-  .back > .header .frequency-content {
-    top: calc(100% + 8px);
-    right: 0;
+  /* Let the list extend below a short card without enabling horizontal scroll. */
+  :is(body, #qa, .back):has(.frequency-box[open]) {
+    overflow-x: clip !important;
   }
 
   .grid-container {
@@ -9208,55 +9165,11 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
   }
 }
 
-/* Phone disclosures: keep metadata readable without a narrow side column. */
+/* Phone disclosures */
 @media (max-width: 624px) {
-  .back > .header .frequency-box {
-    position: static;
-  }
-
-  .back > .header .frequency-content {
-    position: fixed;
-    top: var(--senren-frequency-top, 64px);
-    right: max(8px, env(safe-area-inset-right));
-    width: min(340px, calc(100vw - 32px));
-    max-width: calc(100vw - 32px);
-    box-sizing: border-box;
-    text-align: left;
+  .frequency-content {
     font-size: clamp(14px, var(--frequency-content-size), 18px);
-    line-height: 1.5;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid rgba(128, 128, 128, 0.3);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-    z-index: calc(var(--z-index-toggle) + 1);
-    transition: opacity var(--fast-transition), visibility var(--fast-transition);
-  }
-
-  .back > .header .frequency-box.is-open .frequency-content {
-    max-height: min(60vh, var(--frequency-max-height));
-    padding: 10px 14px;
-  }
-
-  .back > .header .frequency-content :is(ul, ol) {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .back > .header .frequency-content li {
-    margin: 0;
-    padding: 7px 0;
-    overflow-wrap: anywhere;
-    word-break: normal;
-  }
-
-  .back > .header .frequency-content li + li {
-    border-top: 1px solid rgba(128, 128, 128, 0.2);
-  }
-
-  .custom-dark-mode .back > .header .frequency-content {
-    background: #171717;
+    max-width: calc(100vw - 40px);
   }
 
   .front .hint-panel {
