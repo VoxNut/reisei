@@ -993,6 +993,10 @@ html[data-senren-theme="focus"] body {
     color var(--fast-transition);
 }
 
+.hint-btn .hint-label {
+  display: none;
+}
+
 :is(.card.nightMode, .custom-dark-mode) .hint-btn {
   color: var(--svg-color);
   background: var(--buttons-bg);
@@ -4709,6 +4713,9 @@ li[data-dictionary="漢検漢字辞典　第二版"]
 }
 
 .freqbt {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   gap: 0.2em;
@@ -4744,6 +4751,8 @@ li[data-dictionary="漢検漢字辞典　第二版"]
 }
 
 .frequency-content {
+  visibility: hidden;
+  pointer-events: none;
   opacity: 0;
   max-height: 0;
   padding: 0 var(--spacing-lg);
@@ -4764,10 +4773,22 @@ li[data-dictionary="漢検漢字辞典　第二版"]
   background: var(--frequency-bg);
 }
 
-.frequency-box:hover .frequency-content {
+.frequency-box.is-open .frequency-content {
+  visibility: visible;
+  pointer-events: auto;
   opacity: 1;
   max-height: var(--frequency-max-height);
   padding: var(--spacing-lg);
+}
+
+@media (hover: hover) {
+  .frequency-box:hover .frequency-content {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+    max-height: var(--frequency-max-height);
+    padding: var(--spacing-lg);
+  }
 }
 
 /* Hides Freq when it's 9999999 or empty */
@@ -9184,5 +9205,100 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     white-space: pre-wrap !important;
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+}
+
+/* Phone disclosures: keep metadata readable without a narrow side column. */
+@media (max-width: 624px) {
+  .back > .header .frequency-box {
+    position: static;
+  }
+
+  .back > .header .frequency-content {
+    position: fixed;
+    top: var(--senren-frequency-top, 64px);
+    right: max(8px, env(safe-area-inset-right));
+    width: min(340px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    text-align: left;
+    font-size: clamp(14px, var(--frequency-content-size), 18px);
+    line-height: 1.5;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    z-index: calc(var(--z-index-toggle) + 1);
+    transition: opacity var(--fast-transition), visibility var(--fast-transition);
+  }
+
+  .back > .header .frequency-box.is-open .frequency-content {
+    max-height: min(60vh, var(--frequency-max-height));
+    padding: 10px 14px;
+  }
+
+  .back > .header .frequency-content :is(ul, ol) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .back > .header .frequency-content li {
+    margin: 0;
+    padding: 7px 0;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .back > .header .frequency-content li + li {
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+  }
+
+  .custom-dark-mode .back > .header .frequency-content {
+    background: #171717;
+  }
+
+  .front .hint-panel {
+    margin: 14px 0 0;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .front .hint-panel .hint-btn {
+    position: static !important;
+    inset: auto !important;
+    display: inline-flex;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.25;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    background: rgba(128, 128, 128, 0.12);
+  }
+
+  .front .hint-panel .hint-label {
+    display: inline;
+  }
+
+  .front .hint-panel #hint-wrapper.expanded {
+    margin-top: 8px;
+    max-height: none !important;
+  }
+
+  .front .hint-panel #hint-content {
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: var(--border-radius-ms);
+    background: rgba(128, 128, 128, 0.1);
+    font-size: 1rem;
+    line-height: 1.6;
+    opacity: 1;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
 }

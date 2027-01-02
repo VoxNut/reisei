@@ -209,6 +209,41 @@ var senrenConfig = {};
     if (back) back.classList.add("images-ready");
   }
 
+  // Frequency details use a real disclosure on touch devices, rather than
+  // relying on the sticky hover state of a label.
+  function enableFrequencyDetails() {
+    const box = document.querySelector(".back .frequency-box");
+    const button = box?.querySelector(".freqbt");
+    const content = box?.querySelector(".frequency-content");
+    if (!button || !content || box._senrenFrequencyBound) return;
+    box._senrenFrequencyBound = true;
+    const positionPanel = () => {
+      const header = box.closest(".header");
+      if (header) content.style.setProperty("--senren-frequency-top", `${header.getBoundingClientRect().bottom + 6}px`);
+    };
+    const setOpen = (open) => {
+      if (open) positionPanel();
+      box.classList.toggle("is-open", open);
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Hide frequency details" : "Show frequency details");
+    };
+    const signal = window.senrenCardController?.signal;
+    window.addEventListener("resize", () => {
+      if (box.classList.contains("is-open")) positionPanel();
+    }, {signal});
+    window.addEventListener("scroll", () => setOpen(false), {signal});
+    button.addEventListener("click", () => setOpen(!box.classList.contains("is-open")), {signal});
+    document.addEventListener("click", (event) => {
+      if (!box.contains(event.target)) setOpen(false);
+    }, {signal});
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && box.classList.contains("is-open")) {
+        setOpen(false);
+        button.focus();
+      }
+    }, {signal});
+  }
+
   // Keep image-file links inside the reviewer instead of opening a browser.
   // Delegation also covers dictionaries mounted later, without scanning images.
   function disableImageLinkNavigation() {
@@ -4079,6 +4114,7 @@ var senrenConfig = {};
     // Initializes immediate functions
     function init() {
       disableImageLinkNavigation();
+      enableFrequencyDetails();
       darkMode();
       prepareDictionarySources();
       dictionaryTitle();

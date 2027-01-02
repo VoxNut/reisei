@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone frequency and hint disclosures</title>
+<output id="result">Running…</output>
+<script>
+(async () => {
+  try {
+    const [css, back, front, frontTemplate, backTemplate] = await Promise.all([
+      'style.css', '_senren_back_v4.7.0.js', '_senren_front_v4.7.0.js', 'front.html', 'back.html'
+    ].map(name => fetch('../'+name).then(r=>r.text())));
+    const section = (source, a, b) => {const start=source.indexOf(a), end=source.indexOf(b,start);if(start<0||end<0)throw Error('Missing '+a);return source.slice(start,end);};
+    const frequency = section(back, '  function enableFrequencyDetails() {', '  // Keep image-file links');
+    const toggles = section(front, '    function toggleVisibility(', '    // Shows or hides the audio');
+    const hintInit = section(front, '    function initializeHintState()', '    // Groups text and audio');
+    const hintMarkup = frontTemplate.match(/<div class="hint-panel">[\s\S]*?\{\{\/hint\}\}/)[0].replace('{{/hint}}','').replace('{{hint}}', 'A useful hint with enough text to wrap when the phone rotates. '.repeat(8));
+    const freqMarkup = backTemplate.match(/<div id="frequency">[\s\S]*?\n    <\/div>/)[0].replaceAll('{{freqSort}}','6800').replace('{{#frequency}}','').replace('{{/frequency}}','').replace('{{frequency}}','<ul><li>JPDBv2㋕: 6832</li><li>JPDBv2㋕: 45590㋕</li><li>Jiten: 6934</li><li>Jiten: 71871㋕</li><li>TMW v2: Debut Idol</li></ul>');
+    let checks=0;
+    const assert=(ok,msg)=>{if(!ok)throw Error(msg);checks++;};
+    const pause=()=>new Promise(r=>setTimeout(r,80));
+    for(const theme of ['nord','focus']) for(const width of [320,390,624]) {
+      const frame=document.createElement('iframe');frame.style.cssText=`width:${width}px;height:800px;border:0`;document.body.append(frame);
+      frame.srcdoc=`<style>${css}</style><style>*{transition:none!important}</style><body class="card nightMode"><div class="back"><div class="header"><button>Control</button>${freqMarkup}</div><div id="body-text">退ける / Card content stays full width</div></div><div class="front"><div class="header"><button>Controls</button></div><div id="word">～というのは事実だ</div>${hintMarkup}</div></body>`;
+      await new Promise(r=>frame.onload=r);
+      const win=frame.contentWindow,doc=win.document;
+      doc.documentElement.classList.add('android');doc.documentElement.dataset.senrenTheme=theme;doc.documentElement.classList.toggle('custom-dark-mode',theme==='focus');
+      win.senrenCardController=new win.AbortController();
+      win.Function(frequency+'\nenableFrequencyDetails();enableFrequencyDetails();')();
+      const button=doc.querySelector('.freqbt'), panel=doc.querySelector('.frequency-content'), body=doc.querySelector('#body-text');
+      const before=body.getBoundingClientRect();
+      assert(win.getComputedStyle(panel).visibility==='hidden','Frequency starts open');
+      button.click();await pause();
+      assert(button.getAttribute('aria-expanded')==='true','Tap did not open frequency');
+      const rect=panel.getBoundingClientRect();
+      assert(rect.width>=Math.min(280,width-32),'Frequency collapsed into narrow column');
+      assert(rect.left>=0&&rect.right<=width+1,'Frequency overflows phone');
+      assert(panel.scrollWidth<=panel.clientWidth+1,'Frequency needs horizontal scroll');
+      assert(panel.querySelector('li').getBoundingClientRect().height<40,'Frequency label/value wraps excessively');
+      const lastRow=panel.querySelector('li:last-child').getBoundingClientRect();
+      assert(panel.contains(doc.elementFromPoint(lastRow.left+5,lastRow.top+5)),'Frequency panel clipped by card bounds');
+      assert(body.getBoundingClientRect().width===before.width&&body.getBoundingClientRect().top===before.top,'Frequency squeezed or moved main card content');
+      button.click();await pause();assert(button.getAttribute('aria-expanded')==='false','Second tap did not close frequency');
+      button.click();body.click();assert(button.getAttribute('aria-expanded')==='false','Outside tap did not close frequency');
+      button.click();doc.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(button.getAttribute('aria-expanded')==='false','Escape did not close frequency');
+      win.Function('ELS','senrenConfig',toggles+hintInit+'\nwindow.toggleVisibility=toggleVisibility;initializeHintState();')({hintWrapper:doc.querySelector('#hint-wrapper'),hintContent:doc.querySelector('#hint-content')},{hintDefaultExpanded:'false'});
+      const hint=doc.querySelector('.hint-btn'), wrapper=doc.querySelector('#hint-wrapper');
+      assert(win.getComputedStyle(hint.querySelector('.hint-label')).display!=='none','Hint has no visible label');
+      assert(hint.getBoundingClientRect().top>=doc.querySelector('.front #word').getBoundingClientRect().bottom,'Hint button floats above prompt');
+      assert(!wrapper.classList.contains('expanded'),'Hint initially expanded');
+      hint.click();await pause();assert(wrapper.classList.contains('expanded')&&hint.getAttribute('aria-expanded')==='true','Hint did not expand');
+      assert(wrapper.clientHeight>=wrapper.scrollHeight-1,'Hint text clipped');
+      frame.style.width='280px';await pause();assert(wrapper.clientHeight>=wrapper.scrollHeight-1,'Hint clips after narrowing');
+      hint.click();await pause();assert(!wrapper.classList.contains('expanded')&&hint.getAttribute('aria-expanded')==='false','Hint did not close');
+      win.senrenCardController.abort();button.click();assert(button.getAttribute('aria-expanded')==='false','Old frequency handler survived card cleanup');
+      frame.remove();
+    }
+    result.textContent=`PASS: ${checks} phone panel width, tapping, hint layout and lifecycle checks`;
+  } catch(error){result.textContent='FAIL: '+error.stack;}
+})();
+</script>

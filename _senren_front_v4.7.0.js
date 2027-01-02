@@ -171,6 +171,9 @@ var senrenConfig = {};
 
         if (wrapper && innerElement) {
             const isExpanded = wrapper.classList.contains("expanded");
+            if (wrapperId === "hint-wrapper") {
+                document.querySelector('.hint-btn')?.setAttribute('aria-expanded', String(!isExpanded));
+            }
 
             if (!isExpanded) {
                 const scrollHeight = innerElement.scrollHeight + "px";
@@ -262,6 +265,8 @@ var senrenConfig = {};
 
         if (wrapper && innerElement) {
             const expandByDefault = senrenConfig.hintDefaultExpanded;
+            document.querySelector('.hint-btn')?.setAttribute('aria-expanded',
+                String(expandByDefault === "true" || wrapper.classList.contains("expanded")));
 
             if (expandByDefault === "true") {
                 const originalWrapperTransition = wrapper.style.transition;
