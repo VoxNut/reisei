@@ -20,7 +20,7 @@
     const pause=()=>new Promise(r=>setTimeout(r,80));
     for(const theme of ['nord','focus']) for(const width of [320,390,500,501,591,624,625,1050,1280]) {
       const frame=document.createElement('iframe');frame.style.cssText=`width:${width}px;height:800px;border:0`;document.body.append(frame);
-      frame.srcdoc=`<style>button{margin:1em .5em}
+      frame.srcdoc=`<style>button{margin:1em .5em}.isWin button{font-size:12px}.isMac button{font-size:13px}
 ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div class="header"><span>Control</span>${freqMarkup}</div><div id="body-text">退ける / Card content stays full width</div></div></div></body>`;
       await new Promise(r=>frame.onload=r);
       const win=frame.contentWindow,doc=win.document;
@@ -72,6 +72,7 @@ ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div c
       button.click();
       picture.remove();
       const audioCard = theme==='nord';
+      if(width>500) doc.documentElement.classList.add(audioCard?'isMac':'isWin');
       const controls = header.replace(/\{\{#audioCard\}\}([\s\S]*?)\{\{\/audioCard\}\}/,audioCard?'$1':'')
         .replace('{{#hint}}','').replace('{{/hint}}','');
       doc.querySelector('#qa').innerHTML=`<div class="front">${controls}
@@ -89,6 +90,9 @@ ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div c
       group.classList.add('left-controls-open');
       const checkGroup=()=>{
         const rect=hint.getBoundingClientRect();
+        const icon=hint.querySelector('.fa-question').getBoundingClientRect();
+        const sun=group.querySelector('.sun-icon').getBoundingClientRect();
+        assert(icon.width===sun.width && icon.height===sun.height,'Hint icon smaller than theme icon');
         const neighbor=group.querySelector(win.innerWidth<=1050?'.toggle-settings-btn':audioCard?'.audio-hint':'.toggle-custom-dark-mode').getBoundingClientRect();
         assert(hint.contains(doc.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)),'Hint unreachable at '+win.innerWidth);
         assert(rect.width===neighbor.width && rect.height===neighbor.height,'Hint dimensions differ from controls');

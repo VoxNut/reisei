@@ -935,9 +935,9 @@ html[data-senren-theme="focus"] body {
   }
 }
 
-/* Audio and text hint controls */
+/* Match the other icons even with Anki's .isWin/.isMac button font sizes. */
 .audio-hint,
-.hint-btn {
+.header .hint-btn {
   margin: 0;
   padding: var(--spacing-ms) var(--spacing-lg);
   color: var(--svg-color-light);
