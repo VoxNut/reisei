@@ -1432,6 +1432,21 @@ img {
   display: block;
 }
 
+/* A neutral backing keeps black and white transparent artwork visible in dark
+   themes. Opaque image pixels cover it, so photos retain their original colors.
+   CSS painting needs no image inspection, extra downloads, or load-time work. */
+.picture-container img,
+.lightbox img {
+  background-color: #929292;
+}
+
+/* Backdrop pictures intentionally blend into the card behind its text. */
+@container style(--enable-backdrop-layout: 1) {
+  .picture-container img {
+    background-color: transparent;
+  }
+}
+
 /* Navigation Arrows */
 .nav-arrow {
   position: absolute;

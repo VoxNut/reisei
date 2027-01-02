@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transparent picture contrast</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  #fixture {position:relative;display:block;margin:20px;padding:0}
+  #fixture .picture-container {width:80px;height:80px;display:inline-flex}
+  #fixture img {width:80px;height:80px;min-height:0;max-height:none;max-width:none;object-fit:fill;transition:none}
+  #fixture .lightbox {position:static;display:inline-flex;opacity:1;visibility:visible;background:#000}
+  #fixture .lightbox-grid {display:inline-block;width:auto;height:auto;padding:0}
+</style>
+<output id="result">Running…</output>
+<div id="fixture" class="back images-ready"></div>
+<script>
+(async () => {
+  try {
+    const picture = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect x="20" y="20" width="20" height="40" fill="black"/><rect x="40" y="20" width="20" height="40" fill="red"/><rect x="60" y="20" width="10" height="40" fill="white"/></svg>');
+    const opaque = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#3279bd"/></svg>');
+    fixture.innerHTML = `<div class="picture-container"><img id="transparent" src="${picture}"></div><div class="picture-container"><img id="opaque" src="${opaque}"></div><div class="lightbox active"><img id="enlarged" src="${picture}"><div class="lightbox-grid"><img id="grid" src="${picture}"></div></div><div class="yomitan-glossary"><img id="dictionary" src="${picture}"></div>`;
+    await Promise.all([...fixture.querySelectorAll('img')].map(img => img.decode()));
+    let checks = 0;
+    const assert = (ok, message) => { if (!ok) throw Error(message); checks++; };
+    for (const theme of ['nord', 'focus']) {
+      document.documentElement.dataset.senrenTheme = theme;
+      document.documentElement.classList.toggle('custom-dark-mode', theme === 'focus');
+      document.documentElement.style.setProperty('--enable-backdrop-layout', '0');
+      for (const id of ['transparent', 'opaque', 'enlarged', 'grid']) {
+        const img = document.getElementById(id), style = getComputedStyle(img);
+        assert(style.backgroundColor === 'rgb(146, 146, 146)', id + ' is missing the neutral backing');
+        assert(style.filter === 'none', id + ' colors were changed by a filter');
+        assert(img.naturalWidth === 80 && img.naturalHeight === 80, 'Image source was resized or replaced');
+      }
+      assert(getComputedStyle(document.getElementById('dictionary')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Dictionary icons received a background');
+      document.documentElement.style.setProperty('--enable-backdrop-layout', '1');
+      assert(getComputedStyle(document.getElementById('transparent')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Backdrop image no longer blends into card');
+      assert(getComputedStyle(document.getElementById('enlarged')).backgroundColor === 'rgb(146, 146, 146)', 'Lightbox lost backing in backdrop layout');
+    }
+    document.documentElement.style.setProperty('--enable-backdrop-layout', '0');
+    result.textContent = `PASS: ${checks} transparent artwork, photo, lightbox, theme and backdrop checks`;
+  } catch (error) { result.textContent = 'FAIL: ' + error.stack; }
+})();
+</script>
