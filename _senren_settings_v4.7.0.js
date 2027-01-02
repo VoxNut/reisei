@@ -124,6 +124,10 @@
       { label: "Base", var: "--base-transition", type: "text" },
       { label: "Fast", var: "--fast-transition", type: "text" },
 
+      { type: "header", label: "Image Background" },
+      { label: "Transparent Image Background", var: "--transparent-image-background-enabled", type: "switch-int", desc: "Show a solid background behind transparent areas in pictures and enlarged images." },
+      { label: "Image Background Color", var: "--transparent-image-background-color", type: "color", desc: "Choose the background color. Opaque image colors stay unchanged." },
+
       { type: "header", label: "Spacing Scale" },
       { label: "XS", var: "--spacing-xs", type: "text" },
       { label: "SM", var: "--spacing-sm", type: "text" },

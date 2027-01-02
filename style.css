@@ -400,6 +400,8 @@
   --toggle-width-medium: 20px;
   --picture-height: 220px;
   --picture-height-small: 330px; /* Max picture container height */
+  --transparent-image-background-enabled: 1; /* Solid backing for transparent pictures */
+  --transparent-image-background-color: #929292;
   --picture-max-height-small: 100%; /* Max picture img height */
   --lightbox-nav-width: 100px;
   --external-links-icon-size: 25px;
@@ -1437,7 +1439,14 @@ img {
    CSS painting needs no image inspection, extra downloads, or load-time work. */
 .picture-container img,
 .lightbox img {
-  background-color: #929292;
+  background-color: var(--transparent-image-background-color, #929292);
+}
+
+@container style(--transparent-image-background-enabled: 0) {
+  .picture-container img,
+  .lightbox img {
+    background-color: transparent;
+  }
 }
 
 /* Backdrop pictures intentionally blend into the card behind its text. */

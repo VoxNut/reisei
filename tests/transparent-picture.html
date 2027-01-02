@@ -32,6 +32,12 @@
         assert(img.naturalWidth === 80 && img.naturalHeight === 80, 'Image source was resized or replaced');
       }
       assert(getComputedStyle(document.getElementById('dictionary')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Dictionary icons received a background');
+      document.documentElement.style.setProperty('--transparent-image-background-color', '#204060');
+      for (const id of ['transparent', 'opaque', 'enlarged', 'grid']) assert(getComputedStyle(document.getElementById(id)).backgroundColor === 'rgb(32, 64, 96)', id + ' ignored custom backing color');
+      document.documentElement.style.setProperty('--transparent-image-background-enabled', '0');
+      for (const id of ['transparent', 'opaque', 'enlarged', 'grid']) assert(getComputedStyle(document.getElementById(id)).backgroundColor === 'rgba(0, 0, 0, 0)', id + ' did not turn backing off');
+      document.documentElement.style.setProperty('--transparent-image-background-enabled', '1');
+      document.documentElement.style.setProperty('--transparent-image-background-color', '#929292');
       document.documentElement.style.setProperty('--enable-backdrop-layout', '1');
       assert(getComputedStyle(document.getElementById('transparent')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Backdrop image no longer blends into card');
       assert(getComputedStyle(document.getElementById('enlarged')).backgroundColor === 'rgb(146, 146, 146)', 'Lightbox lost backing in backdrop layout');

@@ -7,13 +7,14 @@
   (async () => {
     try {
       const realFetch = window.fetch.bind(window);
-      const [css, settingsSource, themeSource] = await Promise.all([
+      const [css, settingsSource, themeSource, defaultsCss] = await Promise.all([
         realFetch("../style.css").then(r => r.text()),
         realFetch("../_senren_settings_v4.7.0.js").then(r => r.text()),
         realFetch("../_senren_theme_v4.7.0.js").then(r => r.text()),
+        realFetch("../_senren_defaults_v4.7.0.css").then(r => r.text()),
       ]);
       const clean = value => value.replace(/["']/g, "").split(",")[0].trim().toLowerCase();
-      const markup = side => `<div class="${side}"><span class="toggle-settings-btn"></span><div id="word"><span><span class="word-reading-stack"><span class="ruby-base-word">確認</span><span class="word-reading">かくにん</span></span></span></div><div id="sentence">例文</div><div class="glossary-box">Glossary text</div></div>`;
+      const markup = side => `<div class="${side}"><span class="toggle-settings-btn"></span><div id="word"><span><span class="word-reading-stack"><span class="ruby-base-word">確認</span><span class="word-reading">かくにん</span></span></span></div><div id="sentence">例文</div><div class="glossary-box">Glossary text</div><div class="picture-container"><img alt="Test picture"></div><div class="lightbox"><img></div></div>`;
       let checks = 0;
       const assert = (condition, message) => { if (!condition) throw Error(message); checks++; };
       for (const theme of ["nord", "focus"]) {
@@ -43,6 +44,7 @@
             return new Response(JSON.stringify({result,error:null}));
           }
           if (String(url).includes("_senren_deck_presets.js")) return new Response("{}");
+          if (String(url).includes("_senren_defaults_v4.7.0.css")) return new Response(defaultsCss);
           if (String(url).includes("_senren_presets.js")) return new Response(JSON.stringify(presets));
           return realFetch(new URL(url, location.href));
         };
@@ -63,10 +65,22 @@
         wordChoice.click();
         generalChoice.click();
         assert(clean(win.getComputedStyle(doc.querySelector("#word")).fontFamily) === "klee one", "live word preview failed");
+        const backingToggle = doc.querySelector('[data-var="--transparent-image-background-enabled"]');
+        const backingColor = doc.querySelector('[data-var="--transparent-image-background-color"]');
+        assert(backingToggle?.checked && backingColor, "image background controls/default missing");
+        assert(backingToggle.closest('[data-group]').dataset.group === 'Dimensions', "image background controls in wrong group");
+        const picker = backingColor.previousElementSibling;
+        picker.value = '#204060'; picker.dispatchEvent(new win.Event('input'));
+        assert(win.getComputedStyle(doc.querySelector('.picture-container img')).backgroundColor === 'rgb(32, 64, 96)', "color picker preview failed");
+        backingToggle.click();
+        assert(win.getComputedStyle(doc.querySelector('.picture-container img')).backgroundColor === 'rgba(0, 0, 0, 0)', "image background switch did not preview off");
+        assert(win.getComputedStyle(doc.querySelector('.lightbox img')).backgroundColor === 'rgba(0, 0, 0, 0)', "lightbox backing ignored switch");
         await win.senrenUpdateCurrentPreset();
         assert(presets._active === "Default", "active preset changed");
         assert(presets.Default["--serif"] === wordChoice.dataset.val, "preset lost word font");
         assert(presets.Default["--sans"] === generalChoice.dataset.val, "preset lost general font");
+        assert(presets.Default['--transparent-image-background-enabled'] === '0', "preset lost image background switch");
+        assert(presets.Default['--transparent-image-background-color'] === '#204060', "preset lost image background color");
         await doc.querySelector("#senren-save-btn").onclick();
         assert(writes.includes("updateModelStyling"), "Save to Anki did not write styling");
         assert(alerts.length === 0, alerts.join("; "));
@@ -86,9 +100,16 @@
           assert(clean(freshWin.getComputedStyle(freshDoc.querySelector("#word")).fontFamily) === "klee one", `${theme} ${side}: saved word font overridden after restart`);
           assert(clean(freshWin.getComputedStyle(freshDoc.querySelector(".glossary-box")).fontFamily) === "klee one", `${theme} ${side}: glossary lost the selected word font`);
           assert(clean(freshWin.getComputedStyle(freshDoc.body).fontFamily) === "segoe ui", `${theme} ${side}: saved general font overridden after restart`);
+          assert(freshWin.getComputedStyle(freshDoc.querySelector('.picture-container img')).backgroundColor === 'rgba(0, 0, 0, 0)', "image background off did not survive save/restart");
+          freshDoc.documentElement.style.setProperty('--transparent-image-background-enabled', '1');
+          assert(freshWin.getComputedStyle(freshDoc.querySelector('.picture-container img')).backgroundColor === 'rgb(32, 64, 96)', "image background color did not survive save/restart");
           if (side === "back") assert(clean(freshWin.getComputedStyle(freshDoc.querySelector(".word-reading")).fontFamily) === "noto sans jp", "reading lost its fixed font");
           restarted.remove();
         }
+        await win.senrenReset();
+        assert(backingToggle.checked, "reset defaults did not enable image background");
+        assert(backingColor.value.toLowerCase() === '#929292', "reset defaults lost neutral image background color");
+        assert(win.getComputedStyle(doc.querySelector('.picture-container img')).backgroundColor === 'rgb(146, 146, 146)', "reset defaults did not update image preview");
         frame.remove();
       }
       result.textContent = `PASS: ${checks} preset/save/restart checks`;

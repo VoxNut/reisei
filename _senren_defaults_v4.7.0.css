@@ -357,6 +357,8 @@
   --toggle-width-medium: 20px;
   --picture-height: 220px;
   --picture-height-small: 330px; /* Max picture container height */
+  --transparent-image-background-enabled: 1; /* Solid backing for transparent pictures */
+  --transparent-image-background-color: #929292;
   --picture-max-height-small: 100%; /* Max picture img height */
   --lightbox-nav-width: 100px;
   --external-links-icon-size: 25px;
