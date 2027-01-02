@@ -917,65 +917,29 @@ html[data-senren-theme="focus"] body {
   }
 }
 
-/* Audio Hint Toggle */
-.audio-hint {
-  position: fixed;
-  top: 74px;
-  left: var(--spacing-xxxl);
-  padding: var(--spacing-ms) 17.5px;
-  color: var(--svg-color-light);
-  cursor: pointer;
-  border: none;
-  border-radius: var(--border-radius-ms);
-  user-select: none;
-  font-size: var(--button-size);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: var(--z-index-base);
-  background: var(--buttons-bg-light);
-  transition:
-    box-shadow var(--fast-transition),
-    background var(--fast-transition),
-    color var(--fast-transition);
-}
+/* The front controls form a left column on desktop and a row on smaller
+   screens. Settings keeps its desktop shortcut at the bottom left. */
+@media (min-width: 1051px) {
+  .front > .header {
+    position: fixed;
+    top: var(--spacing-xxl);
+    left: var(--spacing-xxxl);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: var(--z-index-base);
+  }
 
-@container style(--custom-dark-mode-visibility: 0) {
-  .audio-hint {
-    top: var(--spacing-xxl) !important;
+  .front > .header > .toggle-custom-dark-mode {
+    position: static;
   }
 }
 
-:is(.card.nightMode, .custom-dark-mode) .audio-hint {
-  color: var(--svg-color);
-  background: var(--buttons-bg);
-}
-
-.audio-hint:hover {
-  box-shadow: var(--button-shadow);
-  background: var(--buttons-bg-hover-light);
-  color: var(--svg-hover-light);
-}
-
-.card.nightMode .audio-hint:hover {
-  box-shadow: var(--button-shadow);
-  background: var(--buttons-bg-hover);
-  color: var(--svg-hover);
-}
-
-.custom-dark-mode .audio-hint:hover {
-  box-shadow: var(--button-shadow-dark) !important;
-  background: white !important;
-  color: black !important;
-}
-
-/* Hint Button */
+/* Audio and text hint controls */
+.audio-hint,
 .hint-btn {
-  position: fixed;
-  top: var(--spacing-xxl);
-  left: auto;
-  right: var(--spacing-xxxl);
-  padding: var(--spacing-ms) 18.8px;
+  margin: 0;
+  padding: var(--spacing-ms) var(--spacing-lg);
   color: var(--svg-color-light);
   cursor: pointer;
   border: none;
@@ -993,28 +957,29 @@ html[data-senren-theme="focus"] body {
     color var(--fast-transition);
 }
 
-.hint-btn .hint-label {
-  display: none;
+.hint-btn {
+  appearance: none;
+  box-shadow: none;
 }
 
-:is(.card.nightMode, .custom-dark-mode) .hint-btn {
+:is(.card.nightMode, .custom-dark-mode) :is(.audio-hint, .hint-btn) {
   color: var(--svg-color);
   background: var(--buttons-bg);
 }
 
-.hint-btn:hover {
+:is(.audio-hint, .hint-btn):hover {
   box-shadow: var(--button-shadow);
   background: var(--buttons-bg-hover-light);
   color: var(--svg-hover-light);
 }
 
-.card.nightMode .hint-btn:hover {
+.card.nightMode :is(.audio-hint, .hint-btn):hover {
   box-shadow: var(--button-shadow);
   background: var(--buttons-bg-hover);
   color: var(--svg-hover);
 }
 
-.custom-dark-mode .hint-btn:hover {
+.custom-dark-mode :is(.audio-hint, .hint-btn):hover {
   box-shadow: var(--button-shadow-dark) !important;
   background: white !important;
   color: black !important;
@@ -7193,27 +7158,8 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     right: 20px;
   }
 
-  .front:has(#wordAudio) .hint-btn {
-    position: absolute;
-    left: auto;
-    right: 75.5px;
-    top: 20px;
-  }
-
-  @container style(--settings-visibility-header: 0) {
-    .front:has(#wordAudio) .hint-btn {
-      right: 20px !important;
-    }
-  }
-
   .front:has(#sentence-wrapper) .toggle-settings-btn {
     position: absolute;
-  }
-
-  .front:has(#sentence-wrapper) .hint-btn {
-    position: absolute;
-    right: 20px;
-    top: 20px;
   }
 
   .front {
@@ -7288,13 +7234,6 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     margin-bottom: 5px;
   }
 
-  .audio-hint {
-    position: absolute;
-    display: flex;
-    left: 75px;
-    top: 20px;
-  }
-
   .toggle-custom-dark-mode {
     position: absolute;
     display: flex;
@@ -7308,12 +7247,6 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
     left: 75px;
     top: 20px;
     bottom: auto;
-  }
-
-  @container style(--custom-dm-header-visibility: 0) {
-    .audio-hint {
-      left: 20px;
-    }
   }
 
   .back .toggle-custom-dark-mode {
@@ -9173,28 +9106,9 @@ html[data-senren-theme="nord"] :is(.definition-box, .glossary-box)
   }
 
   .front .hint-panel {
-    margin: 14px 0 0;
     width: 100%;
     min-width: 0;
     text-align: left;
-  }
-
-  .front .hint-panel .hint-btn {
-    position: static !important;
-    inset: auto !important;
-    display: inline-flex;
-    gap: 8px;
-    min-height: 40px;
-    padding: 8px 14px;
-    font: inherit;
-    font-size: 16px;
-    line-height: 1.25;
-    border: 1px solid rgba(128, 128, 128, 0.35);
-    background: rgba(128, 128, 128, 0.12);
-  }
-
-  .front .hint-panel .hint-label {
-    display: inline;
   }
 
   .front .hint-panel #hint-wrapper.expanded {

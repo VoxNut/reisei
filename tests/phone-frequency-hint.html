@@ -12,6 +12,7 @@
     const frequency = section(back, '  function enableFrequencyDetails() {', '  // Keep image-file links');
     const toggles = section(front, '    function toggleVisibility(', '    // Shows or hides the audio');
     const hintInit = section(front, '    function initializeHintState()', '    // Groups text and audio');
+    const header = section(frontTemplate, '<div class="header">', '    <!-- Audio Card -->');
     const hintMarkup = frontTemplate.match(/<div class="hint-panel">[\s\S]*?\{\{\/hint\}\}/)[0].replace('{{/hint}}','').replace('{{hint}}', 'A useful hint with enough text to wrap when the phone rotates. '.repeat(8));
     const freqMarkup = backTemplate.match(/<div id="frequency">[\s\S]*?\n    <\/div>/)[0].replace(/\{\{\^frequency\}\}[\s\S]*?\{\{\/frequency\}\}/,'').replaceAll('{{freqSort}}','6800').replace('{{#frequency}}','').replace('{{/frequency}}','').replace('{{frequency}}','<ul><li>JPDBv2㋕: 6832</li><li>JPDBv2㋕: 45590㋕</li><li>Jiten: 6934</li><li>Jiten: 71871㋕</li><li>TMW v2: Debut Idol</li></ul>');
     let checks=0;
@@ -20,7 +21,7 @@
     for(const theme of ['nord','focus']) for(const width of [320,390,500,501,591,624,625,1050,1280]) {
       const frame=document.createElement('iframe');frame.style.cssText=`width:${width}px;height:800px;border:0`;document.body.append(frame);
       frame.srcdoc=`<style>button{margin:1em .5em}
-${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div class="header"><span>Control</span>${freqMarkup}</div><div id="body-text">退ける / Card content stays full width</div></div></div><div class="front"><div class="header"><button>Controls</button></div><div id="word">～というのは事実だ</div>${hintMarkup}</div></body>`;
+${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div class="header"><span>Control</span>${freqMarkup}</div><div id="body-text">退ける / Card content stays full width</div></div></div></body>`;
       await new Promise(r=>frame.onload=r);
       const win=frame.contentWindow,doc=win.document;
       doc.documentElement.classList.add(width<=624?'android':'win');doc.documentElement.dataset.senrenTheme=theme;doc.documentElement.classList.toggle('custom-dark-mode',theme==='focus');
@@ -70,19 +71,46 @@ ${css}</style><body class="card nightMode"><div id="qa"><div class="back"><div c
       assert(box.open,'Old outside-click handler survived card cleanup');
       button.click();
       picture.remove();
-      if(width>624){frame.remove();continue;}
+      const audioCard = theme==='nord';
+      const controls = header.replace(/\{\{#audioCard\}\}([\s\S]*?)\{\{\/audioCard\}\}/,audioCard?'$1':'')
+        .replace('{{#hint}}','').replace('{{/hint}}','');
+      doc.querySelector('#qa').innerHTML=`<div class="front">${controls}
+        ${audioCard?'<div id="wordAudio"></div>':'<div id="word">～というのは事実だ</div>'}
+        ${hintMarkup}</div>`;
+      doc.querySelector('.moon-icon').style.display='none';
+      doc.documentElement.style.setProperty('--settings-visibility','1');
+      doc.documentElement.style.setProperty('--auto-hide-left-controls','true');
       win.Function('ELS','senrenConfig',toggles+hintInit+'\nwindow.toggleVisibility=toggleVisibility;initializeHintState();')({hintWrapper:doc.querySelector('#hint-wrapper'),hintContent:doc.querySelector('#hint-content')},{hintDefaultExpanded:'false'});
       const hint=doc.querySelector('.hint-btn'), wrapper=doc.querySelector('#hint-wrapper');
-      assert(win.getComputedStyle(hint.querySelector('.hint-label')).display!=='none','Hint has no visible label');
-      assert(hint.getBoundingClientRect().top>=doc.querySelector('.front #word').getBoundingClientRect().bottom,'Hint button floats above prompt');
+      const group=doc.querySelector('.front > .header');
+      assert(group===hint.parentNode && hint.classList.contains('senren-left-control'),'Hint outside controls');
+      assert(hint.getAttribute('aria-controls')===wrapper.id && hint.getAttribute('aria-label'),'Missing hint control label');
+      assert(win.getComputedStyle(hint).visibility==='hidden','Hint escaped control auto-hide');
+      group.classList.add('left-controls-open');
+      const checkGroup=()=>{
+        const rect=hint.getBoundingClientRect();
+        const neighbor=group.querySelector(win.innerWidth<=1050?'.toggle-settings-btn':audioCard?'.audio-hint':'.toggle-custom-dark-mode').getBoundingClientRect();
+        assert(hint.contains(doc.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)),'Hint unreachable at '+win.innerWidth);
+        assert(rect.width===neighbor.width && rect.height===neighbor.height,'Hint dimensions differ from controls');
+        if(win.innerWidth<=1050) {
+          assert(rect.top===neighbor.top && rect.left>=neighbor.right && rect.left-neighbor.right<=6,'Hint outside control row');
+        } else {
+          assert(rect.left===neighbor.left && rect.top>=neighbor.bottom && rect.top-neighbor.bottom<=14,'Hint outside desktop stack');
+        }
+      };
+      checkGroup();
+      group.classList.remove('left-controls-open');
+      doc.documentElement.style.setProperty('--auto-hide-left-controls','false');
+      checkGroup();
       assert(!wrapper.classList.contains('expanded'),'Hint initially expanded');
       hint.click();await pause();assert(wrapper.classList.contains('expanded')&&hint.getAttribute('aria-expanded')==='true','Hint did not expand');
+      checkGroup();
       assert(wrapper.clientHeight>=wrapper.scrollHeight-1,'Hint text clipped');
-      frame.style.width='280px';await pause();assert(wrapper.clientHeight>=wrapper.scrollHeight-1,'Hint clips after narrowing');
+      frame.style.width='280px';await pause();checkGroup();assert(wrapper.clientHeight>=wrapper.scrollHeight-1,'Hint clips after narrowing');
       hint.click();await pause();assert(!wrapper.classList.contains('expanded')&&hint.getAttribute('aria-expanded')==='false','Hint did not close');
       frame.remove();
     }
-    result.textContent=`PASS: ${checks} phone panel width, tapping, hint layout and lifecycle checks`;
+    result.textContent=`PASS: ${checks} frequency, tapping, grouped hint controls and lifecycle checks`;
   } catch(error){result.textContent='FAIL: '+error.stack;}
 })();
 </script>

@@ -34,6 +34,14 @@
             <i class="fas fa-cog"></i>
         </span>
 
+        {{#hint}}
+        <button type="button" class="hint-btn senren-left-control toggle-trigger tappable"
+            aria-label="Toggle hint" title="Hint" aria-expanded="false" aria-controls="hint-wrapper"
+            onclick="toggleVisibility('hint-wrapper', 'hint-content')">
+            <i class="fas fa-question" aria-hidden="true"></i>
+        </button>
+        {{/hint}}
+
         <!-- /HEADER -->
     </div>
 
@@ -90,13 +98,10 @@
     <div id="sentence-wrapper">
         <div id="sentence" class="sentence-front">{{sentence}}</div>
     </div>
-    {{/sentenceCard}}{{/audioCard}} {{#hint}}
+    {{/sentenceCard}}{{/audioCard}}
+
+    {{#hint}}
     <div class="hint-panel">
-        <button type="button" class="hint-btn toggle-trigger tappable"
-            aria-label="Toggle hint" title="Hint" aria-expanded="false" aria-controls="hint-wrapper"
-            onclick="toggleVisibility('hint-wrapper', 'hint-content')">
-            <i class="fas fa-question" aria-hidden="true"></i><span class="hint-label">Hint</span>
-        </button>
         <div id="hint-wrapper">
             <div id="hint-content">{{hint}}</div>
         </div>
